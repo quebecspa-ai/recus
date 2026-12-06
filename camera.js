@@ -91,7 +91,7 @@
     entree.files = dt.files;
     entree.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  const VIDEO = { width: { ideal: 4032 }, height: { ideal: 3024 } };
+  const VIDEO = { width: { ideal: 4096 }, height: { ideal: 3072 } };
   // Objectif principal de l'arrière (pas le grand-angle, qui fait mal le point de près).
   async function objectifPrincipal() {
     try {
@@ -182,6 +182,21 @@
       $('photo').click();
     }
   }
+  // Netteté d'une image : variance du laplacien au centre (plus c'est grand, plus c'est net).
+  function nettete(c) {
+    const L = 400, w = Math.min(L, c.width), h = Math.min(L, c.height);
+    const t = document.createElement('canvas'); t.width = w; t.height = h;
+    const x = t.getContext('2d');
+    x.drawImage(c, (c.width - w * 2) / 2, (c.height - h * 2) / 2, w * 2, h * 2, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) g[i] = d[4 * i] * .299 + d[4 * i + 1] * .587 + d[4 * i + 2] * .114;
+    let s = 0, s2 = 0, n = 0;
+    for (let y = 1; y < h - 1; y++) for (let k = 1; k < w - 1; k++) {
+      const i = y * w + k, v = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w];
+      s += v; s2 += v * v; n++;
+    }
+    return n ? s2 / n - (s / n) * (s / n) : 0;
+  }
   let occupe = false;
   async function photographier() {
     if (!flux || occupe) return;
@@ -196,21 +211,36 @@
     if (navigator.vibrate) navigator.vibrate(30);
     let blob = null;
     const piste = flux.getVideoTracks()[0];
-    // Photo « vraie » (pleine résolution, avec mise au point de l'appareil), sinon une image de la vidéo.
-    try {
-      if (window.ImageCapture) {
-        const ic = new ImageCapture(piste);
-        let reglages = {};
-        try { const pc = await ic.getPhotoCapabilities(); reglages = { imageWidth: pc.imageWidth.max, imageHeight: pc.imageHeight.max }; } catch (e) {}
-        if (lampe) reglages.fillLightMode = 'flash';
-        try { blob = await ic.takePhoto(reglages); } catch (e) { blob = await ic.takePhoto(); }
+    // On garde l'image NETTE que l'on voit à l'écran : la meilleure de 4 images de la vidéo.
+    // (takePhoto de Chrome sur Android rechange les réglages de la caméra au moment de la photo
+    //  et perd souvent la mise au point : c'est ce qui donnait des fichiers flous.)
+    if (video.videoWidth >= 1280 || video.videoHeight >= 1280) {
+      let meilleure = null, note = -1;
+      for (let i = 0; i < 4; i++) {
+        if (i) await new Promise(ok => setTimeout(ok, 90));
+        const c = document.createElement('canvas');
+        c.width = video.videoWidth; c.height = video.videoHeight;
+        c.getContext('2d').drawImage(video, 0, 0);
+        const n = nettete(c);
+        if (n > note) { note = n; meilleure = c; }
       }
-    } catch (e) { blob = null; }
-    if (!blob) {
-      const c = document.createElement('canvas');
-      c.width = video.videoWidth; c.height = video.videoHeight;
-      c.getContext('2d').drawImage(video, 0, 0);
-      blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92));
+      blob = await new Promise(ok => meilleure.toBlob(ok, 'image/jpeg', 0.93));
+    } else {
+      try {   // vidéo en basse résolution : vraie photo de l'appareil
+        if (window.ImageCapture) {
+          const ic = new ImageCapture(piste);
+          let reglages = {};
+          try { const pc = await ic.getPhotoCapabilities(); reglages = { imageWidth: pc.imageWidth.max, imageHeight: pc.imageHeight.max }; } catch (e) {}
+          if (lampe) reglages.fillLightMode = 'flash';
+          try { blob = await ic.takePhoto(reglages); } catch (e) { blob = await ic.takePhoto(); }
+        }
+      } catch (e) { blob = null; }
+      if (!blob) {
+        const c = document.createElement('canvas');
+        c.width = video.videoWidth; c.height = video.videoHeight;
+        c.getContext('2d').drawImage(video, 0, 0);
+        blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.93));
+      }
     }
     apercu(new File([blob], 'recu.jpg', { type: blob.type || 'image/jpeg' }));
   }

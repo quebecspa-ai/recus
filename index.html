@@ -166,7 +166,7 @@ const PERSONNES = D.personnes.split('|');
 const MOI = PERSONNES.find(n => n.toLowerCase() === (QUI || '').toLowerCase()) || '';
 const PERSO = MOI ? 'Perso-' + MOI : 'Perso';
 const RECADRER = false;     // recadrage automatique désactivé : il coupait des reçus. La photo entière est gardée.
-const COTE_MAX = 2000;      // pixels : assez pour imprimer, léger à envoyer
+const COTE_MAX = 3000;      // pixels : texte lisible et net (OCR, impression)
 function echap(t) { return String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]); }
 // Couleur de fond selon le poste (bleu nuit tant qu'aucun n'est choisi).
 function fond(p) { document.documentElement.style.setProperty('--fond', (p && p.couleur) || '#1e3a5f'); }
@@ -463,7 +463,7 @@ async function preparer(f) {
   const cv = document.createElement('canvas');
   cv.width = Math.round(w * echelle); cv.height = Math.round(h * echelle);
   cv.getContext('2d').drawImage(img, x, y, w, h, 0, 0, cv.width, cv.height);
-  return cv.toDataURL('image/jpeg', 0.82);
+  return cv.toDataURL('image/jpeg', 0.9);
 }
 
 // Recadrage automatique : trouve la zone claire (le papier) sur le fond plus foncé (comptoir).
@@ -649,6 +649,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=12"></script>
+<script src="camera.js?v=13"></script>
 </body>
 </html>
