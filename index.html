@@ -204,7 +204,13 @@ function rafraichirListe() {
       L.appendChild(d);
     });
     if (l.length > 5) L.insertAdjacentHTML('beforeend', '<div class="plus">+ ' + (l.length - 5) + ' autres</div>');
-    $('compteur').textContent = l.length ? (l.length + (l.length > 1 ? ' reçus envoyés' : ' reçu envoyé') + ' aujourd’hui')
+    // Total du jour (sans les doublons possibles), à côté du nombre de reçus.
+    const total = l.filter(r => !r.doublon).reduce((t, r) => {
+      const n = parseFloat(String(r.montant || '').replace(/[^\d,.-]/g, '').replace(',', '.'));
+      return t + (isNaN(n) ? 0 : n);
+    }, 0);
+    const argent = total.toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+    $('compteur').textContent = l.length ? (l.length + (l.length > 1 ? ' reçus envoyés' : ' reçu envoyé') + ' aujourd’hui · ' + argent)
                                          : 'Aucun reçu envoyé aujourd’hui';
   }).recusDuJour(CLE, QUI);
 }
@@ -475,13 +481,77 @@ function zoneDuRecu(img) {
       .then(r => r.json())
       .then(j => { if (!j.ok) throw new Error(j.erreur || 'Erreur'); return j.r; });
   }
+  // ---------- File d'attente hors ligne ----------
+  // Sans réseau, la photo est gardée sur le téléphone (IndexedDB) et part toute seule au retour du réseau.
+  function base() {
+    return new Promise((ok, ko) => {
+      const r = indexedDB.open('recus', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('attente', { keyPath: 'quand' });
+      r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+    });
+  }
+  async function magasin(mode, f) {
+    const db = await base();
+    return new Promise((ok, ko) => {
+      const t = db.transaction('attente', mode), s = t.objectStore('attente'), r = f(s);
+      t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error);
+    });
+  }
+  const garder = args => magasin('readwrite', s => s.put({ quand: Date.now(), args: args }));
+  const enAttente = () => magasin('readonly', s => s.getAll());
+  const retirer = q => magasin('readwrite', s => s.delete(q));
+  function pastille(n) {
+    let p = document.getElementById('attente');
+    if (!p) { p = document.createElement('div'); p.id = 'attente';
+      p.style.cssText = 'display:inline-block;margin:10px 0 0 8px;font-size:14px;background:#fbbf24;color:#000;padding:6px 12px;border-radius:999px';
+      const c = document.getElementById('compteur'); c.parentNode.insertBefore(p, c.nextSibling); }
+    p.textContent = '📥 ' + n + (n > 1 ? ' photos en attente de réseau' : ' photo en attente de réseau');
+    p.style.display = n ? 'inline-block' : 'none';
+  }
+  let vidage = false;
+  async function vider() {
+    if (vidage || !navigator.onLine) return;
+    vidage = true;
+    try {
+      const liste = await enAttente();
+      pastille(liste.length);
+      for (const q of liste) {
+        const r = await appel('envoyerRecu', q.args);
+        await retirer(q.quand);
+        pastille((await enAttente()).length);
+        appel('analyserRecu', [q.args[0], r.id]).catch(() => {});    // lecture du reçu en arrière-plan
+      }
+      if (liste.length && window.rafraichirListe) setTimeout(rafraichirListe, 1500);
+    } catch (e) {} finally { vidage = false; }
+  }
+  window.addEventListener('online', vider);
+  setInterval(vider, 60000);
+  setTimeout(vider, 3000);
+
   function executant(ok, ko) {
     return new Proxy({}, { get: (_, nom) => {
       if (nom === 'withSuccessHandler') return f => executant(f, ko);
       if (nom === 'withFailureHandler') return f => executant(ok, f);
       return function () {
-        appel(nom, Array.prototype.slice.call(arguments))
-          .then(r => ok && ok(r), e => { console.error(e); ko && ko(e); });
+        const args = Array.prototype.slice.call(arguments);
+        appel(nom, args)
+          .then(r => ok && ok(r), async e => {
+            console.error(e);
+            // Envoi de photo sans réseau : on la garde au lieu de la perdre.
+            if (nom === 'envoyerRecu' && (e instanceof TypeError || !navigator.onLine)) {
+              try {
+                await garder(args);
+                pastille((await enAttente()).length);
+                const t = document.getElementById('texte'), d = document.getElementById('detail');
+                document.body.className = 'ok';
+                if (t) t.textContent = '📥 Photo gardée sur le téléphone';
+                if (d) d.textContent = 'Elle partira toute seule dès que le réseau revient';
+                if (navigator.vibrate) navigator.vibrate(150);
+                return;
+              } catch (e2) {}
+            }
+            ko && ko(e);
+          });
       };
     } });
   }
@@ -533,6 +603,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=6"></script>
+<script src="camera.js?v=7"></script>
 </body>
 </html>
