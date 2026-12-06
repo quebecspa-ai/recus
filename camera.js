@@ -42,7 +42,17 @@
   #camAnnuler { border: 0; border-radius: 18px; padding: 22px; font: inherit; font-size: 22px; font-weight: 800;
                 background: #dc2626; color: #fff; }
   #camEnvoyer { border: 0; border-radius: 14px; padding: 14px; font: inherit; font-size: 16px; font-weight: 700;
-                background: rgba(255,255,255,.18); color: #fff; }`;
+                background: rgba(255,255,255,.18); color: #fff; }
+  #camConsigne { border: 0; border-radius: 14px; padding: 16px; font: inherit; font-size: 18px; font-weight: 700;
+                 background: #fbbf24; color: #000; }
+  #camNote { display: none; gap: 10px; }
+  #camApercu.note #camNote { display: flex; }
+  #camApercu.note #camConsigne { display: none; }
+  #camNote textarea { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 14px; border: 0;
+                      resize: none; height: 78px; color: #111; -webkit-user-select: text; user-select: text; }
+  #camMicro { width: 64px; flex: none; border: 0; border-radius: 50%; font-size: 28px; background: #fbbf24; }
+  #camMicro.ecoute { animation: camEcoute 1s ease-in-out infinite; }
+  @keyframes camEcoute { 50% { transform: scale(1.12); box-shadow: 0 0 0 10px rgba(251,191,36,.35); } }`;
   document.head.appendChild(css);
 
   const cam = document.createElement('div');
@@ -56,6 +66,9 @@
     + '<button class="petit" id="camGalerie">Galerie</button></div>'
     + '<input id="camFichier" type="file" accept="image/*" hidden>'
     + '<div id="camApercu"><img alt=""><div class="bas"><div class="compte">Envoi dans <b>5</b> s</div>'
+    + '<div id="camNote"><textarea id="camTexte" placeholder="Ex. : l’encre et le papier sont pour le bureau"></textarea>'
+    + '<button id="camMicro" aria-label="Dicter">🎤</button></div>'
+    + '<button id="camConsigne">📝 Consigne (ex. : articles pour le bureau)</button>'
     + '<button id="camAnnuler">Annuler · reprendre</button><button id="camEnvoyer">Envoyer maintenant</button></div></div>';
   document.body.appendChild(cam);
   const video = cam.querySelector('video');
@@ -168,22 +181,52 @@
     const a = $('camApercu'), img = a.querySelector('img'), b = a.querySelector('.compte b');
     if (img.src) URL.revokeObjectURL(img.src);
     img.src = URL.createObjectURL(fichier);
-    a.classList.add('on');
+    a.classList.add('on'); a.classList.remove('note');
+    $('camTexte').value = ''; $('camEnvoyer').textContent = 'Envoyer maintenant';
+    a.querySelector('.compte').innerHTML = 'Envoi dans <b>5</b> s';
     let reste = 5; b.textContent = reste;
     clearInterval(minuterie);
-    minuterie = setInterval(() => { reste--; b.textContent = reste; if (reste <= 0) partir(); }, 1000);
+    minuterie = setInterval(() => { reste--; a.querySelector('.compte b').textContent = reste; if (reste <= 0) partir(); }, 1000);
   }
+  // Consigne pendant l'aperçu : le compte à rebours s'arrête, on dicte en regardant le reçu, puis Envoyer.
+  let ecoute = null;
+  function dicter() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, t = $('camTexte');
+    if (!SR) { t.focus(); return; }
+    if (ecoute) { try { ecoute.stop(); } catch (e) {} return; }
+    try {
+      const r = ecoute = new SR(), avant = t.value ? t.value.trim() + ' ' : '';
+      r.lang = 'fr-CA'; r.interimResults = true; r.maxAlternatives = 1;
+      $('camMicro').classList.add('ecoute');
+      r.onresult = ev => { t.value = avant + [...ev.results].map(x => x[0].transcript).join(' '); };
+      r.onerror = () => { if (!t.value) t.focus(); };
+      r.onend = () => { ecoute = null; $('camMicro').classList.remove('ecoute'); };
+      r.start();
+    } catch (e) { ecoute = null; t.focus(); }
+  }
+  $('camConsigne').addEventListener('click', () => {
+    clearInterval(minuterie);
+    const a = $('camApercu');
+    a.classList.add('note');
+    a.querySelector('.compte').textContent = 'Dis quels articles sont pour le bureau, puis touche Envoyer';
+    $('camEnvoyer').textContent = 'Envoyer avec la consigne';
+    dicter();
+  });
+  $('camMicro').addEventListener('click', dicter);
   function partir() {
     clearInterval(minuterie);
     const f = enAttente; enAttente = null;
-    $('camApercu').classList.remove('on');
+    if (ecoute) { try { ecoute.stop(); } catch (e) {} }
+    window.CONSIGNE_PHOTO = $('camApercu').classList.contains('note') ? $('camTexte').value.trim() : '';
+    $('camApercu').classList.remove('on', 'note');
     fermer();
     if (f) envoyer(f);
   }
   $('camEnvoyer').addEventListener('click', partir);
   $('camAnnuler').addEventListener('click', () => {
     clearInterval(minuterie); enAttente = null;
-    $('camApercu').classList.remove('on');
+    if (ecoute) { try { ecoute.stop(); } catch (e) {} }
+    $('camApercu').classList.remove('on', 'note');
     if (!flux) ouvrir();          // la caméra reste allumée pendant l'aperçu : on reprend tout de suite
   });
 
