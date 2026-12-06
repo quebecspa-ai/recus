@@ -428,7 +428,7 @@ $('photo').addEventListener('change', async ev => {
             }
             ref.km = a.km || '';
             rafraichirListe();
-            if (a.remplace) $('detail').textContent = '♻️ Même reçu : la nouvelle photo remplace l’ancienne';
+            if (a.ajoutee) $('detail').textContent = '📎 Même dépense : photo ' + a.ajoutee + ' ajoutée à la ligne existante';
             else if (a.doublon) $('detail').textContent = '⚠️ Doublon possible : déjà envoyé par ' + a.doublon;
             if (choisi) return;                       // la personne a déjà choisi
             const p = P(a.type);                      // poste reconnu avec certitude, sinon la grille
@@ -659,6 +659,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=14"></script>
+<script src="camera.js?v=15"></script>
 </body>
 </html>
