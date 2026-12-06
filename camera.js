@@ -48,6 +48,8 @@
   #camNote { display: none; gap: 10px; }
   #camApercu.note #camNote { display: flex; }
   #camApercu.note #camConsigne { display: none; }
+  #camApercu.note #camEnvoyer { background: #047857; font-size: 21px; font-weight: 800; padding: 20px; order: 1; }
+  #camApercu.note #camAnnuler { font-size: 16px; padding: 14px; order: 2; }
   #camNote textarea { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 14px; border: 0;
                       resize: none; height: 78px; color: #111; -webkit-user-select: text; user-select: text; }
   #camMicro { width: 64px; flex: none; border: 0; border-radius: 50%; font-size: 28px; background: #fbbf24; }
