@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Reçus</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e3a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Reçus">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root { --vert: #047857; --vert-fonce: #064e3b; --vert-clair: #d1fae5; --or: #fbbf24; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; color: #fff; -webkit-user-select: none; user-select: none;
+         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Roboto, "Segoe UI", sans-serif;
+         background-color: var(--fond, #1e3a5f); transition: background-color .6s ease;
+         background-image: radial-gradient(120% 80% at 20% 0%, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 55%),
+                           linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.35) 100%);
+         padding-top: env(safe-area-inset-top); }
+  header { padding: 22px 24px 0; }
+  #bonjour { font-size: 17px; opacity: .85; }
+  h1 { margin: 2px 0 0; font-size: 34px; font-weight: 800; letter-spacing: -.5px; }
+  #compteur { display: inline-block; margin-top: 10px; font-size: 14px; background: rgba(255,255,255,.16);
+              padding: 6px 12px; border-radius: 999px; }
+  #bouton { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 22px; cursor: pointer; -webkit-tap-highlight-color: transparent; min-height: 42vh; text-align: center; }
+  #rond { position: relative; width: 190px; height: 190px; border-radius: 50%; background: #fff;
+          display: flex; align-items: center; justify-content: center;
+          box-shadow: 0 18px 40px rgba(0,0,0,.28), inset 0 -6px 0 rgba(0,0,0,.06); transition: transform .15s; }
+  #bouton:active #rond { transform: scale(.94); }
+  #rond::before { content: ""; position: absolute; inset: -14px; border-radius: 50%;
+                  border: 3px solid rgba(255,255,255,.45); animation: pouls 2.2s ease-out infinite; }
+  @keyframes pouls { 0% { transform: scale(.92); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
+  #rond svg { width: 92px; height: 92px; }
+  .vue { display: none; } body.cat .v-cat { display: block; }
+  #emojiCat { font-size: 104px; line-height: 1; animation: pop .45s cubic-bezier(.2,1.6,.4,1); }
+  body.cat #rond::before { animation: none; opacity: 0; }
+  #choix button.gros { font-size: 20px; padding: 22px 8px; text-align: center; }
+  #choix button.gros span { display: block; font-size: 40px; margin-bottom: 6px; } body.pret .v-pret, body.envoi .v-envoi, body.ok .v-ok, body.erreur .v-erreur { display: block; }
+  body.envoi #rond::before, body.ok #rond::before { animation: none; opacity: 0; }
+  .roue { width: 84px; height: 84px; border-radius: 50%; border: 9px solid var(--vert-clair);
+          border-top-color: var(--vert); animation: tourne .8s linear infinite; }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+  .v-ok svg { animation: pop .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+  .v-ok path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: trace .4s .15s forwards; }
+  @keyframes trace { to { stroke-dashoffset: 0; } }
+  #texte { font-size: 24px; font-weight: 700; padding: 0 24px; }
+  #detail { font-size: 15px; opacity: .85; margin-top: 6px; padding: 0 24px; }
+  #panneau { background: #fff; color: #1f2937; border-radius: 26px 26px 0 0; display: none;
+             padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
+             box-shadow: 0 -10px 30px rgba(0,0,0,.18); animation: monte .3s ease-out; }
+  @keyframes monte { from { transform: translateY(40px); opacity: 0; } }
+  #panneau::before { content: ""; display: block; width: 42px; height: 5px; border-radius: 3px; background: #e5e7eb; margin: -6px auto 12px; }
+  #question { font-size: 18px; font-weight: 700; margin: 0 4px 14px; }
+  #choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #choix button { font: inherit; font-size: 16px; font-weight: 600; padding: 15px 10px; border-radius: 16px;
+                  border: 0; background: #f0fdf4; color: var(--vert-fonce); text-align: left;
+                  box-shadow: inset 0 0 0 1.5px #bbf7d0; -webkit-tap-highlight-color: transparent; }
+  #choix button:active { transform: scale(.97); background: var(--vert-clair); }
+  #choix button.fort { background: var(--fond, #1e3a5f); transition: background-color .6s; color: #fff; box-shadow: none; text-align: center; font-size: 18px; padding: 18px; }
+  #choix button.large { grid-column: span 2; }
+  #choix button { position: relative; transition: transform .4s cubic-bezier(.2,1.6,.4,1), opacity .3s, box-shadow .3s, background-color .6s; }
+  #choix button .ic { display: inline-block; transition: transform .4s cubic-bezier(.2,1.6,.4,1), margin .4s; }
+  #choix.verrou { pointer-events: none; }
+  #choix button.choisi { transform: scale(1.12); z-index: 1; box-shadow: 0 12px 28px rgba(0,0,0,.35); }
+  #choix button.choisi .ic { transform: scale(1.8); margin-right: 16px; }
+  #choix button.gros.choisi .ic { transform: scale(1.35) translateY(-6px); }
+  #choix button.pas-choisi { opacity: .3; transform: scale(.92); }
+  #choix button.discret { background: none; box-shadow: none; color: #6b7280; font-weight: 500; text-align: center; }
+  input[type=file] { display: none; }
+  /* Liste des reçus d'aujourd'hui : marchand et montant. */
+  #liste { margin-top: 10px; max-width: 460px; }
+  #liste .ligne { display: flex; justify-content: space-between; gap: 12px; font-size: 17px; font-weight: 600;
+                  background: rgba(255,255,255,.14); padding: 9px 14px; border-radius: 12px; margin-bottom: 6px; }
+  #liste .ligne > span:last-child { white-space: nowrap; flex: none; }
+  #liste .ligne .m { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #liste .ligne .h { opacity: .7; font-weight: 400; font-size: 14px; margin-right: 8px; }
+  #liste .plus { font-size: 14px; opacity: .75; padding-left: 4px; }
+  body.grille #liste, body.envoi #liste { display: none; }
+  /* Grille des postes : 3 colonnes de tuiles, et le rond rapetisse pour laisser la place. */
+  #choix.grille3 { grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 56vh; overflow-y: auto; padding: 4px; margin: -4px; -webkit-overflow-scrolling: touch; }
+  #choix button.tuile { display: flex; flex-direction: column; align-items: center; justify-content: center;
+                        gap: 4px; padding: 10px 4px; min-height: 74px; text-align: center; font-size: 13px; line-height: 1.15; }
+  #choix button.tuile .ic { font-size: 26px; }
+  #choix button.tuile.choisi .ic { transform: scale(1.5); margin: 0; }
+  #choix button.large3 { grid-column: span 3; }
+  #choix button.moi { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--fond, #1e3a5f); }
+  body.grille #bouton { min-height: 0; gap: 10px; padding: 6px 0; }
+  body.grille #rond { width: 104px; height: 104px; }
+  body.grille #rond svg { width: 52px; height: 52px; }
+  body.grille #emojiCat { font-size: 56px; }
+  body.grille .roue { width: 50px; height: 50px; border-width: 6px; }
+  body.grille .v-erreur { font-size: 44px !important; }
+  body.grille #texte { font-size: 19px; }
+  body.grille #detail { font-size: 13px; }
+  body.grille header { padding-top: 12px; }
+  body.grille h1 { font-size: 26px; }
+  .dictee { grid-column: span 2; display: flex; gap: 10px; }
+  .dictee input { flex: 1; min-width: 0; font: inherit; font-size: 19px; padding: 16px; border-radius: 16px;
+                  border: 2px solid #d1d5db; outline: none; color: #111; -webkit-user-select: text; user-select: text; }
+  .dictee input:focus { border-color: var(--fond, #1e3a5f); }
+  #choix button.micro { width: 64px; flex: none; font-size: 30px; padding: 0; text-align: center; border-radius: 50%;
+                        background: var(--fond, #1e3a5f); box-shadow: none; }
+  #choix button.micro.ecoute { animation: ecoute 1s ease-in-out infinite; }
+  @keyframes ecoute { 50% { transform: scale(1.15); box-shadow: 0 0 0 10px rgba(220,38,38,.25); } }
+  .aide { grid-column: span 2; font-size: 14px; color: #6b7280; min-height: 4px; margin: -2px 4px 0; }
+</style>
+
+<style>
+  #installer { display: none; margin: 14px 24px 0; padding: 12px 14px; border-radius: 16px;
+               background: rgba(255,255,255,.14); font-size: 15px; line-height: 1.35; gap: 12px; align-items: center; }
+  #installer.visible { display: flex; }
+  #installer img { width: 44px; height: 44px; border-radius: 11px; flex: none; }
+  #installer .t { flex: 1; }
+  #installer b { display: block; font-size: 16px; }
+  #installer button { border: 0; border-radius: 999px; padding: 10px 16px; font: inherit; font-weight: 700;
+                      background: #fff; color: #064e3b; flex: none; }
+  #installer .x { background: transparent; color: #fff; opacity: .7; padding: 6px 8px; font-size: 20px; }
+  #message { display: none; flex: 1; align-items: center; justify-content: center; text-align: center;
+             padding: 32px; font-size: 19px; line-height: 1.45; }
+  body.sans-lien #message { display: flex; }
+  body.sans-lien #bouton, body.sans-lien #compteur { display: none; }
+</style>
+</head>
+<body class="pret">
+<header>
+  <div id="bonjour">Bonjour 👋</div>
+  <h1>Reçus</h1>
+  <div id="compteur">Aucun reçu envoyé aujourd’hui</div>
+  <div id="liste"></div>
+</header>
+<div id="installer"><img src="icone-192.png" alt=""><div class="t" id="installerTexte"></div>
+  <button id="installerBouton" hidden>Installer</button><button class="x" id="installerFermer" aria-label="Fermer">×</button></div>
+<div id="message">Ouvre ton lien personnel pour commencer.</div>
+<label id="bouton" for="photo">
+  <div id="rond">
+    <div class="vue v-pret"><svg viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.4-2h6.6l1.4 2h1.8A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="4"/></svg></div>
+    <div class="vue v-envoi"><div class="roue"></div></div>
+    <div class="vue v-ok"><svg viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <div class="vue v-erreur" style="font-size:80px">⚠️</div>
+    <div class="vue v-cat" id="emojiCat"></div>
+  </div>
+  <div>
+    <div id="texte">Photographier un reçu</div>
+    <div id="detail">Touche le bouton</div>
+  </div>
+</label>
+<div id="panneau"><div id="question"></div><div id="choix"></div></div>
+<input id="photo" type="file" accept="image/*" capture="environment">
+
+<script type="text/plain" id="principal">
+
+const D = document.body.dataset;
+const CLE = D.cle, QUI = D.qui;
+const VEHICULES = D.vehicules.split('|');
+const POSTES = JSON.parse(D.postes);         // postes du compte de dépenses (voir Code.gs)
+const P = nom => POSTES.find(p => p.nom === nom);
+const PERSONNES = D.personnes.split('|');
+// Prénom du téléphone (tiré du lien &qui=), s'il fait partie de la famille.
+const MOI = PERSONNES.find(n => n.toLowerCase() === (QUI || '').toLowerCase()) || '';
+const PERSO = MOI ? 'Perso-' + MOI : 'Perso';
+const RECADRER = false;     // recadrage automatique désactivé : il coupait des reçus. La photo entière est gardée.
+const COTE_MAX = 2000;      // pixels : assez pour imprimer, léger à envoyer
+function echap(t) { return String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]); }
+// Couleur de fond selon le poste (bleu nuit tant qu'aucun n'est choisi).
+function fond(p) { document.documentElement.style.setProperty('--fond', (p && p.couleur) || '#1e3a5f'); }
+const tuile = (icone, texte) => '<span class="ic">' + icone + '</span><span class="lib">' + echap(texte) + '</span>';
+const titre = p => p.icone + ' ' + (p.auto ? 'Auto : ' : p.maison ? 'Maison : ' : '') + p.court;
+
+const $ = id => document.getElementById(id);
+let courant = null;   // { id, km } de la dernière photo envoyée
+let choisi = false;   // la personne a déjà touché un bouton pour cette photo
+
+const MODES = { '⏳': 'envoi', '✅': 'ok', '⚠️': 'erreur' };
+function etat(icone, texte, detail) {
+  document.body.className = MODES[icone] || 'pret';
+  $('texte').textContent = texte; $('detail').textContent = detail || '';
+  if (icone === '✅') compter(1);
+}
+// Petit compteur « reçus envoyés aujourd'hui », gardé sur le téléphone.
+function compter(n) {
+  const jour = new Date().toDateString(); let c = 0;
+  try { const m = JSON.parse(localStorage.getItem('recus') || '{}'); c = (m.jour === jour ? m.n : 0) + n;
+        localStorage.setItem('recus', JSON.stringify({ jour: jour, n: c })); } catch (e) { c = n; }
+  $('compteur').textContent = c ? (c + (c > 1 ? ' reçus envoyés' : ' reçu envoyé') + ' aujourd’hui') : 'Aucun reçu envoyé aujourd’hui';
+}
+if (QUI) $('bonjour').textContent = 'Bonjour ' + QUI + ' 👋';
+compter(0);
+
+// Liste des reçus envoyés aujourd'hui depuis ce téléphone (lue dans le Drive).
+function rafraichirListe() {
+  google.script.run.withSuccessHandler(l => {
+    const L = $('liste'); L.innerHTML = '';
+    l.slice(0, 5).forEach(r => {
+      const d = document.createElement('div'); d.className = 'ligne';
+      d.innerHTML = '<span class="m"><span class="h">' + echap(r.heure) + '</span>' + (r.doublon ? '⚠️ ' : '') + (r.retour ? '↩️ ' : '')
+        + echap(r.marchand || 'Reçu') + '</span><span>' + echap(r.montant || '') + '</span>';
+      L.appendChild(d);
+    });
+    if (l.length > 5) L.insertAdjacentHTML('beforeend', '<div class="plus">+ ' + (l.length - 5) + ' autres</div>');
+    $('compteur').textContent = l.length ? (l.length + (l.length > 1 ? ' reçus envoyés' : ' reçu envoyé') + ' aujourd’hui')
+                                         : 'Aucun reçu envoyé aujourd’hui';
+  }).recusDuJour(CLE, QUI);
+}
+rafraichirListe();
+
+// ---------- Boutons rapides (tous facultatifs) ----------
+function panneau(question, boutons, style) {
+  $('question').textContent = question;
+  const c = $('choix'); c.innerHTML = ''; c.className = style || '';
+  document.body.classList.toggle('grille', style === 'grille3');
+  boutons.forEach(b => {
+    const el = document.createElement('button');
+    if (b.html) el.innerHTML = b.html; else el.textContent = b.texte;
+    el.className = b.classe || '';
+    el.onclick = () => {
+      choisi = true;
+      if ((b.classe || '').indexOf('discret') >= 0) return b.action();
+      // Le bouton choisi grossit (et son icône encore plus), les autres pâlissent.
+      c.classList.add('verrou');
+      [...c.children].forEach(x => x.classList.add(x === el ? 'choisi' : 'pas-choisi'));
+      if (navigator.vibrate) navigator.vibrate(40);
+      setTimeout(b.action, 550);
+    };
+    c.appendChild(el);
+  });
+  $('panneau').style.display = 'block';
+}
+function cacherPanneau() { $('panneau').style.display = 'none'; }
+
+// Grille des postes. « Automobiles » ouvre ses 6 sous-choix.
+function menuTypes(t) {
+  fond(null); if (document.body.className === 'cat') document.body.className = 'ok';
+  // 1re rangée : les plus fréquents (Essence, Épicerie, Vêtements), puis Automobiles (6 choix) et le reste.
+  const premiers = ['Essences', 'Épicerie', 'Vêtements'].map(P);
+  const reste = POSTES.filter(p => !p.auto && !p.maison && !p.cache && !premiers.includes(p));
+  const t1 = p => ({ html: tuile(p.icone, p.court), classe: 'tuile', action: () => choisirPoste(p) });
+  panneau(t || 'Quel poste? (facultatif)',
+    premiers.map(t1).concat([{ html: tuile('🚗', 'Automobiles'), classe: 'tuile', action: () => menuAuto() },
+                             { html: tuile('🏠', 'Maison'), classe: 'tuile', action: () => menuMaison() }])
+    .concat(reste.map(t1)), 'grille3');
+}
+function menuAuto(t) {
+  fond(P('Essences'));
+  panneau(t || '🚗 Automobiles : quel poste?',
+    POSTES.filter(p => p.auto).map(p => ({ html: tuile(p.icone, p.court), classe: 'tuile fort', action: () => choisirPoste(p) }))
+    .concat([{ texte: '← Tous les postes', classe: 'discret large3', action: () => menuTypes() }]), 'grille3');
+}
+function menuMaison(t) {
+  fond(P('Entretien maison'));
+  panneau(t || '🏠 Maison : quel poste?',
+    POSTES.filter(p => p.maison).map(p => ({ html: tuile(p.icone, p.court), classe: 'tuile fort', action: () => choisirPoste(p) }))
+    .concat([{ texte: '← Tous les postes', classe: 'discret large3', action: () => menuTypes() }]), 'grille3');
+}
+// Montre la grosse illustration du poste dans le rond (🍽️, ⛽, 🏨…) et sa couleur.
+function montrerCategorie(p) {
+  const el = $('emojiCat'); el.textContent = p.icone;
+  el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  document.body.className = 'cat';
+  fond(p);
+}
+function choisirPoste(p) {
+  montrerCategorie(p);
+  if (p.auto) menuVehicules(p);
+  else if (p.personne) menuPersonnes(p);
+  else if (p.perso) classer(p, '', 'Perso');
+  else suite(p, '');
+}
+function menuPersonnes(p, detecte) {  // Vêtements : pour qui?
+  panneau(titre(p) + (detecte ? ' détecté' : '') + ' : pour qui?',
+    // La personne du téléphone vient en premier, mise en évidence.
+    [MOI].filter(Boolean).concat(PERSONNES.filter(n => n !== MOI))
+    .map(n => ({ html: '<span class="ic">' + (n === MOI ? '⭐' : '👤') + '</span>' + echap(n) + (n === MOI ? ' (moi)' : ''),
+                 classe: 'fort gros' + (n === MOI ? ' moi' : ''),
+                          action: () => classer(p, '', 'Perso', '', '', n) }))
+    .concat([{ texte: detecte ? 'Ce n’est pas ça' : '← Retour', classe: 'discret large', action: () => menuTypes() }]));
+  if (detecte && navigator.vibrate) navigator.vibrate([80, 60, 80]);
+}
+function suite(p, v) {               // après le poste (et le véhicule) : Bureau ou Perso?
+  if (p.usage) menuUsage(p, v); else classer(p, v, '');
+}
+function menuUsage(p, v, detecte) {
+  panneau(titre(p) + (v ? ' / ' + v : '') + (detecte ? ' détecté' : '') + ' : bureau ou perso?', [
+    { html: '<span class="ic">💼</span>Bureau', classe: 'fort gros',
+      action: () => p.nom === 'Restaurants' ? menuAvecQui(p, v) : classer(p, v, 'Bureau') },
+    { html: '<span class="ic">🏠</span>' + (MOI ? 'Perso ' + echap(MOI) : 'Perso'), classe: 'fort gros', action: () => classer(p, v, PERSO) },
+    { texte: detecte ? 'Ce n’est pas ça' : '← Retour', classe: 'discret large', action: () => menuTypes() }]);
+}
+function menuVehicules(p, detecte) {
+  panneau(titre(p) + (detecte ? ' détecté' : '') + ' : quel véhicule?',
+    VEHICULES.map(v => ({ html: '<span class="ic">🚗</span>&nbsp; ' + echap(v), classe: 'fort large', action: () => suite(p, v) }))
+    .concat([{ texte: detecte ? 'Ce n’est pas ça' : '← Retour', classe: 'discret large', action: () => detecte ? menuTypes() : menuAuto() }]));
+  if (detecte && navigator.vibrate) navigator.vibrate([80, 60, 80]);
+}
+function menuAvecQui(p, v) {         // Restaurants + Bureau : avec l'équipe ou un client?
+  panneau(titre(p) + ' / Bureau : avec qui?', [
+    { html: '<span class="ic">👥</span>Équipe', classe: 'fort gros', action: () => classer(p, v, 'Bureau', 'Équipe') },
+    { html: '<span class="ic">🤝</span>Client', classe: 'fort gros', action: () => menuNomClient(p, v) },
+    { texte: '← Retour', classe: 'discret large', action: () => menuUsage(p, v) }]);
+}
+// Client : nom du client, à dicter (micro de l'app, ou micro du clavier) ou à taper. Facultatif.
+function menuNomClient(e, v) {
+  panneau('🤝 Nom du client (facultatif)', []);
+  const c = $('choix');
+  c.innerHTML = '<div class="dictee large"><input id="nomClient" type="text" autocomplete="off" '
+    + 'autocapitalize="words" enterkeyhint="done" placeholder="Ex. : Groupe Tremblay">'
+    + '<button id="micro" class="micro" aria-label="Dicter">🎤</button></div>'
+    + '<div id="aideMicro" class="aide large"></div>';
+  const ok = () => classer(e, v, 'Bureau', 'Client', $('nomClient').value);
+  [{ texte: 'Enregistrer', classe: 'fort', action: ok },
+   { texte: 'Passer', classe: 'discret', action: () => classer(e, v, 'Bureau', 'Client', '') }].forEach(b => {
+    const el = document.createElement('button'); el.textContent = b.texte; el.className = b.classe;
+    el.onclick = () => { choisi = true; b.action(); }; c.appendChild(el);
+  });
+  $('nomClient').addEventListener('keydown', ev => { if (ev.key === 'Enter') ok(); });
+  $('micro').onclick = () => dicter($('nomClient'), ok);
+}
+function dicter(champ, fini) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const aide = () => { champ.focus();
+    $('aideMicro').textContent = 'Touche le 🎤 de ton clavier pour dicter le nom.'; };
+  if (!SR) return aide();
+  try {
+    const r = new SR(); r.lang = 'fr-CA'; r.interimResults = true; r.maxAlternatives = 1;
+    $('micro').classList.add('ecoute'); $('aideMicro').textContent = 'Parle maintenant…';
+    r.onresult = ev => { champ.value = [...ev.results].map(x => x[0].transcript).join(' ');
+                         if (ev.results[ev.results.length - 1].isFinal) $('aideMicro').textContent = 'Vérifie le nom, puis touche Enregistrer.'; };
+    r.onerror = () => { $('micro').classList.remove('ecoute'); aide(); };
+    r.onend = () => $('micro').classList.remove('ecoute');
+    r.start();
+  } catch (err) { aide(); }
+}
+function classer(p, v, u, aq, nom, pers) {
+  if (!courant) return;
+  const ref = courant;
+  panneau('Enregistrement…', []);
+  google.script.run
+    .withSuccessHandler(() => { if (courant === ref) panneau('✅ Classé : ' + titre(p) + (v ? ' / ' + v : '') + (u ? ' / ' + u.replace('-', ' ') : '') + (aq ? ' / ' + aq : '') + (nom ? ' : ' + nom : '') + (pers ? ' / ' + pers : '') + (ref.km ? ' / ' + ref.km + ' km' : ''),
+         [{ texte: 'Changer', classe: 'discret large', action: () => menuTypes() }]); })
+    .withFailureHandler(() => { if (courant === ref) menuTypes('⚠️ Échec. Choisis de nouveau :'); })
+    .etiqueterRecu(CLE, ref.id, p.nom, v, ref.km || '', u || '', aq || '', nom || '', pers || '');
+}
+
+// ---------- Photo ----------
+$('photo').addEventListener('change', async ev => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  courant = null; cacherPanneau(); fond('');
+  etat('⏳', 'Envoi en cours…', 'Ne ferme pas l’application');
+  try {
+    const dataUrl = await preparer(f);
+    google.script.run
+      .withSuccessHandler(r => {
+        const ref = courant = { id: r.id, km: '' };
+        choisi = false;
+        etat('✅', 'Reçu envoyé!', 'Touche pour en photographier un autre');
+        if (navigator.vibrate) navigator.vibrate(150);
+        menuTypes('Lecture du reçu… (tu peux aussi choisir)');
+        google.script.run
+          .withSuccessHandler(a => {
+            if (courant !== ref) return;
+            ref.km = a.km || '';
+            rafraichirListe();
+            if (a.doublon) $('detail').textContent = '⚠️ Doublon possible : déjà envoyé par ' + a.doublon;
+            if (choisi) return;                       // la personne a déjà choisi
+            const p = P(a.type);                      // poste reconnu avec certitude, sinon la grille
+            if (!p) return menuTypes();
+            montrerCategorie(p);
+            if (p.auto) menuVehicules(p, true);
+            else if (p.direct) classer(p, '', 'Perso');      // Épicerie : classée toute seule
+            else if (p.personne) menuPersonnes(p, true);
+            else if (p.usage) menuUsage(p, '', true);
+            else panneau(titre(p) + ' détecté. C’est bien ça?', [
+              { texte: 'Oui', classe: 'fort', action: () => classer(p, '', '') },
+              { texte: 'Autre poste', classe: 'discret', action: () => menuTypes() }]);
+          })
+          .withFailureHandler(() => { if (courant === ref && !choisi) menuTypes(); })
+          .analyserRecu(CLE, r.id);
+      })
+      .withFailureHandler(err => etat('⚠️', 'Échec de l’envoi. Touche pour réessayer.', String(err && err.message || err)))
+      .envoyerRecu(CLE, QUI, dataUrl);
+  } catch (err) {
+    etat('⚠️', 'Photo illisible. Touche pour réessayer.', String(err));
+  }
+});
+
+function chargerImage(f) {
+  return new Promise((ok, ko) => {
+    const img = new Image();
+    img.onload = () => ok(img);          // les navigateurs récents appliquent l'orientation EXIF
+    img.onerror = () => ko('format non pris en charge');
+    img.src = URL.createObjectURL(f);
+  });
+}
+
+async function preparer(f) {
+  const img = await chargerImage(f);
+  let x = 0, y = 0, w = img.naturalWidth, h = img.naturalHeight;
+  if (RECADRER) {
+    const c = zoneDuRecu(img);
+    if (c) { x = c.x; y = c.y; w = c.w; h = c.h; }
+  }
+  const echelle = Math.min(1, COTE_MAX / Math.max(w, h));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(w * echelle); cv.height = Math.round(h * echelle);
+  cv.getContext('2d').drawImage(img, x, y, w, h, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', 0.82);
+}
+
+// Recadrage automatique : trouve la zone claire (le papier) sur le fond plus foncé (comptoir).
+// Si le résultat semble douteux, on garde la photo entière.
+function zoneDuRecu(img) {
+  const L = 300, s = L / Math.max(img.naturalWidth, img.naturalHeight);
+  const W = Math.max(1, Math.round(img.naturalWidth * s)), H = Math.max(1, Math.round(img.naturalHeight * s));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, W, H);
+  const d = ctx.getImageData(0, 0, W, H).data;
+  const g = new Uint8Array(W * H), hist = new Array(256).fill(0);
+  for (let i = 0; i < W * H; i++) { const v = (d[4*i]*299 + d[4*i+1]*587 + d[4*i+2]*114) / 1000 | 0; g[i] = v; hist[v]++; }
+  // Seuil d'Otsu
+  let total = W * H, somme = 0; for (let i = 0; i < 256; i++) somme += i * hist[i];
+  let sB = 0, wB = 0, best = 0, seuil = 128;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t]; if (!wB) continue; const wF = total - wB; if (!wF) break;
+    sB += t * hist[t]; const mB = sB / wB, mF = (somme - sB) / wF, v = wB * wF * (mB - mF) ** 2;
+    if (v > best) { best = v; seuil = t; }
+  }
+  const clair = i => g[i] > seuil;
+  const plage = (n, frac) => { // plus longue suite d'indices où frac(i) > 0.35
+    let a = -1, bA = 0, bL = 0;
+    for (let i = 0; i <= n; i++) {
+      if (i < n && frac(i) > 0.35) { if (a < 0) a = i; }
+      else if (a >= 0) { if (i - a > bL) { bL = i - a; bA = a; } a = -1; }
+    }
+    return bL ? [bA, bA + bL] : null;
+  };
+  const lignes = plage(H, yy => { let c = 0; for (let xx = 0; xx < W; xx++) c += clair(yy*W+xx); return c / W; });
+  if (!lignes) return null;
+  const hL = lignes[1] - lignes[0];
+  const cols = plage(W, xx => { let c = 0; for (let yy = lignes[0]; yy < lignes[1]; yy++) c += clair(yy*W+xx); return c / hL; });
+  if (!cols) return null;
+  const aire = (cols[1]-cols[0]) * hL / (W * H);
+  if (aire < 0.08 || aire > 0.92) return null;     // douteux : on ne coupe pas
+  const marge = 0.02 * L;
+  const x0 = Math.max(0, cols[0] - marge), x1 = Math.min(W, cols[1] + marge);
+  const y0 = Math.max(0, lignes[0] - marge), y1 = Math.min(H, lignes[1] + marge);
+  return { x: x0 / s, y: y0 / s, w: (x1 - x0) / s, h: (y1 - y0) / s };
+}
+</script>
+
+<script>
+// ---------- Chargeur de l'app installable ----------
+(function () {
+  const SCRIPT = "https://script.google.com/macros/s/AKfycbz5F3VIkfHAkUY6DD2uVdkxNCKnCvnryHELhq9TpIunlzsets88HwVg6mADasM7JgTF/exec";
+  const url = new URL(location.href);
+  let k = url.searchParams.get('k'), qui = url.searchParams.get('qui') || '';
+  // Lien gardé sur le téléphone : l'app retrouve la personne même si elle s'ouvre sans le lien.
+  try {
+    if (k) localStorage.setItem('recus-lien', JSON.stringify({ k: k, qui: qui }));
+    else { const l = JSON.parse(localStorage.getItem('recus-lien') || 'null'); if (l) { k = l.k; qui = l.qui; } }
+  } catch (e) {}
+
+  // Remplace google.script.run : chaque appel devient une requête vers le script de F.
+  function appel(fn, args) {
+    return fetch(SCRIPT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                           body: JSON.stringify({ fn: fn, args: args }) })
+      .then(r => r.json())
+      .then(j => { if (!j.ok) throw new Error(j.erreur || 'Erreur'); return j.r; });
+  }
+  function executant(ok, ko) {
+    return new Proxy({}, { get: (_, nom) => {
+      if (nom === 'withSuccessHandler') return f => executant(f, ko);
+      if (nom === 'withFailureHandler') return f => executant(ok, f);
+      return function () {
+        appel(nom, Array.prototype.slice.call(arguments))
+          .then(r => ok && ok(r), e => { console.error(e); ko && ko(e); });
+      };
+    } });
+  }
+  window.google = { script: { get run() { return executant(null, null); } } };
+
+  function demarrer(c) {
+    const D = document.body.dataset;
+    D.cle = k; D.qui = c.qui || ''; D.vehicules = c.vehicules; D.postes = c.postes; D.personnes = c.personnes;
+    const s = document.createElement('script');
+    s.textContent = document.getElementById('principal').textContent;
+    document.body.appendChild(s);
+  }
+  if (!k) { document.body.classList.add('sans-lien'); }
+  else {
+    // Démarrage immédiat avec la configuration gardée, mise à jour en arrière-plan.
+    let garde = null;
+    try { garde = JSON.parse(localStorage.getItem('recus-config') || 'null'); } catch (e) {}
+    const frais = appel('config', [k, qui]).then(c => { localStorage.setItem('recus-config', JSON.stringify(c)); return c; });
+    if (garde && garde.qui === qui) demarrer(garde);
+    else frais.then(demarrer, e => {
+      document.body.classList.add('sans-lien');
+      document.getElementById('message').textContent = /Clé/.test(e.message)
+        ? 'Ce lien n’est plus valide. Demande le nouveau lien.'
+        : 'Pas de connexion pour l’instant. Réessaie dans un moment.';
+    });
+  }
+
+  // ---------- Installation sur l'écran d'accueil ----------
+  const installe = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const boite = document.getElementById('installer'), texte = document.getElementById('installerTexte');
+  const bouton = document.getElementById('installerBouton');
+  let ferme = false; try { ferme = localStorage.getItem('recus-installer-ferme') === '1'; } catch (e) {}
+  document.getElementById('installerFermer').onclick = () => {
+    boite.classList.remove('visible'); try { localStorage.setItem('recus-installer-ferme', '1'); } catch (e) {}
+  };
+  if (!installe && !ferme && k) {
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (ios) {
+      texte.innerHTML = '<b>Ajoute Reçus à ton écran d’accueil</b>Touche <span style="font-size:18px">⬆︎</span> Partager, puis « Sur l’écran d’accueil ».';
+      boite.classList.add('visible');
+    }
+    window.addEventListener('beforeinstallprompt', ev => {
+      ev.preventDefault();
+      texte.innerHTML = '<b>Installe l’app Reçus</b>Une icône sur ton écran d’accueil, en un geste.';
+      bouton.hidden = false; boite.classList.add('visible');
+      bouton.onclick = () => { ev.prompt(); ev.userChoice.finally(() => boite.classList.remove('visible')); };
+    });
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
