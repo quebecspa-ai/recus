@@ -400,16 +400,18 @@ $('photo').addEventListener('change', async ev => {
   const f = ev.target.files && ev.target.files[0];
   ev.target.value = '';
   if (!f) return;
+  const consigne = window.CONSIGNE_PHOTO || ''; window.CONSIGNE_PHOTO = '';   // dictée pendant l'aperçu (caméra de l'app)
   courant = null; cacherPanneau(); fond('');
   etat('⏳', 'Envoi en cours…', 'Ne ferme pas l’application');
   try {
     const dataUrl = await preparer(f);
     google.script.run
       .withSuccessHandler(r => {
-        const ref = courant = { id: r.id, km: '' };
+        const ref = courant = { id: r.id, km: '', consigne: consigne };
+        if (consigne) google.script.run.withSuccessHandler(() => {}).withFailureHandler(() => {}).consigneRecu(CLE, r.id, consigne);
         rafraichirListe();                          // le nouveau reçu apparaît tout de suite en haut
         choisi = false;
-        etat('✅', 'Reçu envoyé!', 'Touche pour en photographier un autre');
+        etat('✅', 'Reçu envoyé!', consigne ? '📝 Consigne : ' + consigne : 'Touche pour en photographier un autre');
         if (navigator.vibrate) navigator.vibrate(150);
         menuTypes('Lecture du reçu… (tu peux aussi choisir)');
         google.script.run
@@ -435,6 +437,7 @@ $('photo').addEventListener('change', async ev => {
       })
       .withFailureHandler(err => etat('⚠️', 'Échec de l’envoi. Touche pour réessayer.', String(err && err.message || err)))
       .envoyerRecu(CLE, QUI, dataUrl);
+    window.CONSIGNE_ENVOI = consigne;   // gardée avec la photo si le réseau manque
   } catch (err) {
     etat('⚠️', 'Photo illisible. Touche pour réessayer.', String(err));
   }
@@ -539,7 +542,7 @@ function zoneDuRecu(img) {
       t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error);
     });
   }
-  const garder = args => magasin('readwrite', s => s.put({ quand: Date.now(), args: args }));
+  const garder = (args, consigne) => magasin('readwrite', s => s.put({ quand: Date.now(), args: args, consigne: consigne || '' }));
   const enAttente = () => magasin('readonly', s => s.getAll());
   const retirer = q => magasin('readwrite', s => s.delete(q));
   function pastille(n) {
@@ -562,6 +565,7 @@ function zoneDuRecu(img) {
         await retirer(q.quand);
         pastille((await enAttente()).length);
         appel('analyserRecu', [q.args[0], r.id]).catch(() => {});    // lecture du reçu en arrière-plan
+        if (q.consigne) appel('consigneRecu', [q.args[0], r.id, q.consigne]).catch(() => {});
       }
       if (liste.length && window.rafraichirListe) setTimeout(rafraichirListe, 1500);
     } catch (e) {} finally { vidage = false; }
@@ -582,7 +586,7 @@ function zoneDuRecu(img) {
             // Envoi de photo sans réseau : on la garde au lieu de la perdre.
             if (nom === 'envoyerRecu' && (e instanceof TypeError || !navigator.onLine)) {
               try {
-                await garder(args);
+                await garder(args, window.CONSIGNE_ENVOI);
                 pastille((await enAttente()).length);
                 const t = document.getElementById('texte'), d = document.getElementById('detail');
                 document.body.className = 'ok';
@@ -645,6 +649,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=8"></script>
+<script src="camera.js?v=9"></script>
 </body>
 </html>
