@@ -26,13 +26,21 @@
   #cam .petit { width: 64px; height: 64px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff;
                 font-size: 15px; font-family: inherit; }
   #cam .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
-  #cam .flash.on { opacity: .85; transition: none; }`;
+  #cam .flash.on { opacity: .85; transition: none; }
+  #cam .haut { position: absolute; right: 16px; top: calc(env(safe-area-inset-top) + 52px); display: flex; gap: 10px; }
+  #cam .haut .petit { width: auto; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14px; }
+  #cam .haut .petit.on { background: #fbbf24; color: #000; }
+  #cam .point { position: absolute; width: 74px; height: 74px; margin: -37px 0 0 -37px; border: 2px solid #fbbf24;
+                border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  #cam .point.on { opacity: 1; }`;
   document.head.appendChild(css);
 
   const cam = document.createElement('div');
   cam.id = 'cam';
   cam.innerHTML = '<video playsinline muted autoplay></video><div class="cadre"></div>'
-    + '<div class="aide">Place le reçu dans le cadre</div><div class="flash"></div>'
+    + '<div class="aide">Place le reçu dans le cadre · touche l’écran pour faire le point</div><div class="flash"></div><div class="point"></div>'
+    + '<div class="haut"><button class="petit" id="camLampe" hidden aria-label="Lampe">🔦</button>'
+    + '<button class="petit large" id="camSysteme">Appareil du téléphone</button></div>'
     + '<div class="barre"><button class="petit" id="camFermer" aria-label="Fermer">✕</button>'
     + '<button class="declencheur" id="camPhoto" aria-label="Prendre la photo"></button>'
     + '<button class="petit" id="camGalerie">Galerie</button></div>'
@@ -42,7 +50,7 @@
   let flux = null;
 
   function fermer() {
-    cam.classList.remove('ouvert');
+    cam.classList.remove('ouvert'); lampe = false; $('camLampe').classList.remove('on');
     if (flux) { flux.getTracks().forEach(t => t.stop()); flux = null; }
     video.srcObject = null;
   }
@@ -54,14 +62,60 @@
     entree.files = dt.files;
     entree.dispatchEvent(new Event('change', { bubbles: true }));
   }
+  const VIDEO = { width: { ideal: 4032 }, height: { ideal: 3024 } };
+  // Objectif principal de l'arrière (pas le grand-angle, qui fait mal le point de près).
+  async function objectifPrincipal() {
+    try {
+      const liste = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      const arriere = liste.filter(d => /back|arri|rear|environment/i.test(d.label));
+      const zero = arriere.find(d => /camera2? 0\b|camera 0\b/i.test(d.label));
+      return (zero || arriere[0] || {}).deviceId || '';
+    } catch (e) { return ''; }
+  }
+  function capacites(piste) { try { return piste.getCapabilities ? piste.getCapabilities() : {}; } catch (e) { return {}; } }
+  async function regler(piste) {
+    const cap = capacites(piste), avance = {};
+    if ((cap.focusMode || []).indexOf('continuous') >= 0) avance.focusMode = 'continuous';
+    if ((cap.exposureMode || []).indexOf('continuous') >= 0) avance.exposureMode = 'continuous';
+    if ((cap.whiteBalanceMode || []).indexOf('continuous') >= 0) avance.whiteBalanceMode = 'continuous';
+    // Léger zoom (x1,5) : on tient le téléphone un peu plus loin, là où la mise au point est nette.
+    if (cap.zoom && cap.zoom.max >= 1.5) avance.zoom = 1.5;
+    try { await piste.applyConstraints({ advanced: [avance] }); } catch (e) {}
+    $('camLampe').hidden = !cap.torch;
+  }
+  // Toucher l'écran : mise au point (et exposition) à cet endroit.
+  async function fairePoint(x, y) {
+    if (!flux) return;
+    const piste = flux.getVideoTracks()[0], cap = capacites(piste);
+    const p = cam.querySelector('.point');
+    p.style.left = x + 'px'; p.style.top = y + 'px'; p.classList.add('on');
+    setTimeout(() => p.classList.remove('on'), 900);
+    const r = video.getBoundingClientRect(), avance = { pointsOfInterest: [{ x: (x - r.left) / r.width, y: (y - r.top) / r.height }] };
+    if ((cap.focusMode || []).indexOf('single-shot') >= 0) avance.focusMode = 'single-shot';
+    try { await piste.applyConstraints({ advanced: [avance] }); } catch (e) {}
+    if (avance.focusMode) setTimeout(() => { try { piste.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {} }, 1500);
+  }
   async function ouvrir() {
     cam.classList.add('ouvert');
     try {
-      flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
-        facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      let id = localStorage.getItem('recus-objectif') || '';
+      try {
+        flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign(
+          id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }, VIDEO) });
+      } catch (e) {
+        flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ facingMode: { ideal: 'environment' } }, VIDEO) });
+      }
+      if (!id) {   // première fois : on passe à l'objectif principal s'il est différent
+        const principal = await objectifPrincipal();
+        const actuel = flux.getVideoTracks()[0].getSettings().deviceId;
+        if (principal && principal !== actuel) {
+          flux.getTracks().forEach(t => t.stop());
+          flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ deviceId: { exact: principal } }, VIDEO) });
+        }
+        try { localStorage.setItem('recus-objectif', flux.getVideoTracks()[0].getSettings().deviceId || ''); } catch (e) {}
+      }
       video.srcObject = flux;
-      const piste = flux.getVideoTracks()[0];
-      try { await piste.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+      await regler(flux.getVideoTracks()[0]);
     } catch (e) {
       fermer();
       // Pas d'accès à la caméra : on revient à l'appareil photo du téléphone.
@@ -76,7 +130,16 @@
     if (navigator.vibrate) navigator.vibrate(30);
     let blob = null;
     const piste = flux.getVideoTracks()[0];
-    try { if (window.ImageCapture) blob = await new ImageCapture(piste).takePhoto(); } catch (e) { blob = null; }
+    // Photo « vraie » (pleine résolution, avec mise au point de l'appareil), sinon une image de la vidéo.
+    try {
+      if (window.ImageCapture) {
+        const ic = new ImageCapture(piste);
+        let reglages = {};
+        try { const pc = await ic.getPhotoCapabilities(); reglages = { imageWidth: pc.imageWidth.max, imageHeight: pc.imageHeight.max }; } catch (e) {}
+        if (lampe) reglages.fillLightMode = 'flash';
+        try { blob = await ic.takePhoto(reglages); } catch (e) { blob = await ic.takePhoto(); }
+      }
+    } catch (e) { blob = null; }
     if (!blob) {
       const c = document.createElement('canvas');
       c.width = video.videoWidth; c.height = video.videoHeight;
@@ -87,6 +150,15 @@
     envoyer(new File([blob], 'recu.jpg', { type: blob.type || 'image/jpeg' }));
   }
 
+  let lampe = false;
+  $('camLampe').addEventListener('click', async ev => {
+    ev.stopPropagation();
+    lampe = !lampe; ev.currentTarget.classList.toggle('on', lampe);
+    try { await flux.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: lampe }] }); } catch (e) {}
+  });
+  // Appareil photo du téléphone, au choix (sur certains téléphones, l'app peut redémarrer au retour).
+  $('camSysteme').addEventListener('click', ev => { ev.stopPropagation(); fermer(); $('photo').click(); });
+  video.addEventListener('click', ev => fairePoint(ev.clientX, ev.clientY));
   $('camPhoto').addEventListener('click', photographier);
   $('camFermer').addEventListener('click', fermer);
   $('camGalerie').addEventListener('click', () => $('camFichier').click());
