@@ -32,7 +32,17 @@
   #cam .haut .petit.on { background: #fbbf24; color: #000; }
   #cam .point { position: absolute; width: 74px; height: 74px; margin: -37px 0 0 -37px; border: 2px solid #fbbf24;
                 border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .3s; }
-  #cam .point.on { opacity: 1; }`;
+  #cam .point.on { opacity: 1; }
+  #camApercu { position: absolute; inset: 0; z-index: 2; background: #000; display: none; flex-direction: column; }
+  #camApercu.on { display: flex; }
+  #camApercu img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+  #camApercu .bas { padding: 16px 20px calc(env(safe-area-inset-bottom) + 22px); display: flex; flex-direction: column; gap: 12px;
+                    background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.85) 30%); }
+  #camApercu .compte { color: #fff; text-align: center; font-size: 17px; }
+  #camAnnuler { border: 0; border-radius: 18px; padding: 22px; font: inherit; font-size: 22px; font-weight: 800;
+                background: #dc2626; color: #fff; }
+  #camEnvoyer { border: 0; border-radius: 14px; padding: 14px; font: inherit; font-size: 16px; font-weight: 700;
+                background: rgba(255,255,255,.18); color: #fff; }`;
   document.head.appendChild(css);
 
   const cam = document.createElement('div');
@@ -44,7 +54,9 @@
     + '<div class="barre"><button class="petit" id="camFermer" aria-label="Fermer">✕</button>'
     + '<button class="declencheur" id="camPhoto" aria-label="Prendre la photo"></button>'
     + '<button class="petit" id="camGalerie">Galerie</button></div>'
-    + '<input id="camFichier" type="file" accept="image/*" hidden>';
+    + '<input id="camFichier" type="file" accept="image/*" hidden>'
+    + '<div id="camApercu"><img alt=""><div class="bas"><div class="compte">Envoi dans <b>5</b> s</div>'
+    + '<button id="camAnnuler">Annuler · reprendre</button><button id="camEnvoyer">Envoyer maintenant</button></div></div>';
   document.body.appendChild(cam);
   const video = cam.querySelector('video');
   let flux = null;
@@ -146,9 +158,34 @@
       c.getContext('2d').drawImage(video, 0, 0);
       blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92));
     }
-    fermer();
-    envoyer(new File([blob], 'recu.jpg', { type: blob.type || 'image/jpeg' }));
+    apercu(new File([blob], 'recu.jpg', { type: blob.type || 'image/jpeg' }));
   }
+  // Aperçu 5 secondes : on voit la photo, on peut l'annuler pour en reprendre une. Sinon elle part
+  // et l'app revient à la page d'accueil.
+  let minuterie = null, enAttente = null;
+  function apercu(fichier) {
+    enAttente = fichier;
+    const a = $('camApercu'), img = a.querySelector('img'), b = a.querySelector('.compte b');
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(fichier);
+    a.classList.add('on');
+    let reste = 5; b.textContent = reste;
+    clearInterval(minuterie);
+    minuterie = setInterval(() => { reste--; b.textContent = reste; if (reste <= 0) partir(); }, 1000);
+  }
+  function partir() {
+    clearInterval(minuterie);
+    const f = enAttente; enAttente = null;
+    $('camApercu').classList.remove('on');
+    fermer();
+    if (f) envoyer(f);
+  }
+  $('camEnvoyer').addEventListener('click', partir);
+  $('camAnnuler').addEventListener('click', () => {
+    clearInterval(minuterie); enAttente = null;
+    $('camApercu').classList.remove('on');
+    if (!flux) ouvrir();          // la caméra reste allumée pendant l'aperçu : on reprend tout de suite
+  });
 
   let lampe = false;
   $('camLampe').addEventListener('click', async ev => {
@@ -173,5 +210,9 @@
     ev.preventDefault();
     ouvrir();
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && flux) fermer(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    if (enAttente) partir();      // l'app passe en arrière-plan pendant l'aperçu : on envoie la photo
+    else if (flux) fermer();
+  });
 })();
