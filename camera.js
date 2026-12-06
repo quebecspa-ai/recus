@@ -11,8 +11,10 @@
   css.textContent = `
   #cam { position: fixed; inset: 0; z-index: 50; background: #000; display: none; flex-direction: column; }
   #cam.ouvert { display: flex; }
-  #cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  #cam .cadre { position: absolute; left: 9%; right: 9%; top: 12%; bottom: 24%; border-radius: 22px;
+  #cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #cam .point.cherche { opacity: 1; animation: camCherche .5s ease-in-out infinite alternate; }
+  @keyframes camCherche { to { transform: scale(.8); } }
+  #cam .cadre { position: absolute; left: 4%; right: 4%; top: 10%; bottom: 20%; border-radius: 18px;
                 box-shadow: 0 0 0 9999px rgba(0,0,0,.28); border: 2px solid rgba(255,255,255,.75); pointer-events: none; }
   #cam .aide { position: absolute; top: calc(env(safe-area-inset-top) + 18px); left: 0; right: 0; text-align: center;
                color: #fff; font-size: 16px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
@@ -60,7 +62,7 @@
   const cam = document.createElement('div');
   cam.id = 'cam';
   cam.innerHTML = '<video playsinline muted autoplay></video><div class="cadre"></div>'
-    + '<div class="aide">Place le reçu dans le cadre · touche l’écran pour faire le point</div><div class="flash"></div><div class="point"></div>'
+    + '<div class="aide">Tiens le téléphone à 10-20 cm · tout ce que tu vois sera sur la photo</div><div class="flash"></div><div class="point"></div>'
     + '<div class="haut"><button class="petit" id="camLampe" hidden aria-label="Lampe">🔦</button>'
     + '<button class="petit large" id="camSysteme">Appareil du téléphone</button></div>'
     + '<div class="barre"><button class="petit" id="camFermer" aria-label="Fermer">✕</button>'
@@ -105,19 +107,49 @@
     if ((cap.focusMode || []).indexOf('continuous') >= 0) avance.focusMode = 'continuous';
     if ((cap.exposureMode || []).indexOf('continuous') >= 0) avance.exposureMode = 'continuous';
     if ((cap.whiteBalanceMode || []).indexOf('continuous') >= 0) avance.whiteBalanceMode = 'continuous';
-    // Léger zoom (x1,5) : on tient le téléphone un peu plus loin, là où la mise au point est nette.
-    if (cap.zoom && cap.zoom.max >= 1.5) avance.zoom = 1.5;
+    // Pas de zoom (le x1,5 obligeait à monter le téléphone très haut).
+    if (cap.zoom && cap.zoom.min <= 1) avance.zoom = Math.max(1, cap.zoom.min);
     try { await piste.applyConstraints({ advanced: [avance] }); } catch (e) {}
     $('camLampe').hidden = !cap.torch;
   }
   // Toucher l'écran : mise au point (et exposition) à cet endroit.
+  // Zone de l'écran où l'image de la caméra est vraiment affichée (bandes noires exclues).
+  function zoneImage() {
+    const r = video.getBoundingClientRect(), vw = video.videoWidth || r.width, vh = video.videoHeight || r.height;
+    const e = Math.min(r.width / vw, r.height / vh), w = vw * e, h = vh * e;
+    return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h };
+  }
+  function ajusterCadre() {
+    const z = zoneImage(), c = cam.querySelector('.cadre'), m = Math.min(z.width, z.height) * 0.03;
+    Object.assign(c.style, { left: (z.left + m) + 'px', top: (z.top + m) + 'px', right: 'auto', bottom: 'auto',
+                             width: (z.width - 2 * m) + 'px', height: (z.height - 2 * m) + 'px' });
+  }
+  video.addEventListener('loadedmetadata', ajusterCadre);
+  window.addEventListener('resize', () => { if (cam.classList.contains('ouvert')) ajusterCadre(); });
+  // Avant chaque photo : mise au point au centre, puis on attend qu'elle soit faite (comme l'appareil du téléphone).
+  async function pointAvantPhoto(piste) {
+    const cap = capacites(piste);
+    if ((cap.focusMode || []).indexOf('single-shot') < 0) return new Promise(ok => setTimeout(ok, 250));
+    const p = cam.querySelector('.point'), z = zoneImage();
+    if (!dernierPoint || Date.now() - dernierPoint.quand > 4000) {
+      p.style.left = (z.left + z.width / 2) + 'px'; p.style.top = (z.top + z.height / 2) + 'px';
+    }
+    p.classList.add('cherche');
+    const poi = dernierPoint && Date.now() - dernierPoint.quand < 4000 ? dernierPoint.poi : { x: .5, y: .5 };
+    try { await piste.applyConstraints({ advanced: [{ focusMode: 'single-shot', pointsOfInterest: [poi] }] }); } catch (e) {}
+    await new Promise(ok => setTimeout(ok, 900));
+    p.classList.remove('cherche');
+  }
+  let dernierPoint = null;
   async function fairePoint(x, y) {
     if (!flux) return;
     const piste = flux.getVideoTracks()[0], cap = capacites(piste);
     const p = cam.querySelector('.point');
     p.style.left = x + 'px'; p.style.top = y + 'px'; p.classList.add('on');
     setTimeout(() => p.classList.remove('on'), 900);
-    const r = video.getBoundingClientRect(), avance = { pointsOfInterest: [{ x: (x - r.left) / r.width, y: (y - r.top) / r.height }] };
+    const r = zoneImage(), avance = { pointsOfInterest: [{ x: Math.min(1, Math.max(0, (x - r.left) / r.width)),
+                                                         y: Math.min(1, Math.max(0, (y - r.top) / r.height)) }] };
+    dernierPoint = { quand: Date.now(), poi: avance.pointsOfInterest[0] };
     if ((cap.focusMode || []).indexOf('single-shot') >= 0) avance.focusMode = 'single-shot';
     try { await piste.applyConstraints({ advanced: [avance] }); } catch (e) {}
     if (avance.focusMode) setTimeout(() => { try { piste.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {} }, 1500);
@@ -150,7 +182,14 @@
       $('photo').click();
     }
   }
+  let occupe = false;
   async function photographier() {
+    if (!flux || occupe) return;
+    occupe = true;
+    try { await prendre(); } finally { occupe = false; }
+  }
+  async function prendre() {
+    await pointAvantPhoto(flux.getVideoTracks()[0]);
     if (!flux) return;
     const fl = cam.querySelector('.flash');
     fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60);
