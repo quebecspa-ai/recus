@@ -250,7 +250,8 @@ function menuTypes(t) {
   panneau(t || 'Quel poste? (facultatif)',
     premiers.map(t1).concat([{ html: tuile('🚗', 'Automobiles'), classe: 'tuile', action: () => menuAuto() },
                              { html: tuile('🏠', 'Maison'), classe: 'tuile', action: () => menuMaison() }])
-    .concat(reste.map(t1)), 'grille3');
+    .concat(reste.map(t1))
+    .concat([{ texte: '📝 Consigne (ex. : 5 articles pour le bureau)', classe: 'discret large3', action: () => menuConsigne() }]), 'grille3');
 }
 function menuAuto(t) {
   fond(P('Essences'));
@@ -330,17 +331,57 @@ function menuNomClient(e, v) {
 function dicter(champ, fini) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const aide = () => { champ.focus();
-    $('aideMicro').textContent = 'Touche le 🎤 de ton clavier pour dicter le nom.'; };
+    $('aideMicro').textContent = 'Touche le 🎤 de ton clavier pour dicter.'; };
   if (!SR) return aide();
   try {
     const r = new SR(); r.lang = 'fr-CA'; r.interimResults = true; r.maxAlternatives = 1;
     $('micro').classList.add('ecoute'); $('aideMicro').textContent = 'Parle maintenant…';
     r.onresult = ev => { champ.value = [...ev.results].map(x => x[0].transcript).join(' ');
-                         if (ev.results[ev.results.length - 1].isFinal) $('aideMicro').textContent = 'Vérifie le nom, puis touche Enregistrer.'; };
+                         if (ev.results[ev.results.length - 1].isFinal) $('aideMicro').textContent = 'Vérifie, puis touche Enregistrer.'; };
     r.onerror = () => { $('micro').classList.remove('ecoute'); aide(); };
     r.onend = () => $('micro').classList.remove('ecoute');
     r.start();
   } catch (err) { aide(); }
+}
+// Consigne : reçu mixte (ex. Costco : quelques articles pour le bureau, le reste perso). Dictée ou tapée.
+// Les articles nommés sont marqués Bureau dans l'onglet Articles, la part bureau va dans Dépenses.
+function menuConsigne(avant) {
+  if (!courant) return;
+  const ref = courant;
+  panneau('📝 Consigne pour ce reçu', []);
+  const c = $('choix');
+  c.innerHTML = '<div class="aide large" style="margin-bottom:6px">Dis quels articles sont pour le bureau. Ex. : « l’encre et le papier sont pour le bureau », '
+    + '« tout est perso sauf les piles », « le lait est perso, le reste pour le bureau ».</div>'
+    + '<div class="dictee large"><input id="consigne" type="text" autocomplete="off" enterkeyhint="done" placeholder="Ex. : l’encre et le papier pour le bureau">'
+    + '<button id="micro" class="micro" aria-label="Dicter">🎤</button></div><div id="aideMicro" class="aide large"></div>';
+  $('consigne').value = ref.consigne || avant || '';
+  const ok = () => {
+    const texte = $('consigne').value.trim();
+    if (!texte) return;
+    ref.consigne = texte;
+    panneau('Enregistrement de la consigne…', []);
+    google.script.run
+      .withSuccessHandler(r => {
+        if (courant !== ref) return;
+        const argent = n => n.toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+        let msg;
+        if (r.attente) msg = '📝 Consigne gardée. Les articles seront marqués dès que le reçu sera lu.';
+        else if (!r.n) msg = '📝 Consigne gardée, mais je n’ai trouvé aucun de ces articles sur le reçu. Elle est marquée « à vérifier » dans le tableur.';
+        else msg = '📝 Bureau : ' + r.n + (r.n > 1 ? ' articles' : ' article') + ' sur ' + r.total + ', ' + argent(r.montant) + ' avant taxes (' + r.poste + ')'
+          + (r.manquants && r.manquants.length ? '. Pas trouvé : ' + r.manquants.join(', ') + ' (à vérifier)' : '');
+        panneau(msg, [{ texte: 'Modifier la consigne', classe: 'discret', action: () => menuConsigne() },
+                      { texte: 'Changer le poste', classe: 'discret', action: () => menuTypes() }]);
+      })
+      .withFailureHandler(() => { if (courant === ref) { panneau('⚠️ Échec. Réessaie.', []); setTimeout(() => menuConsigne(texte), 900); } })
+      .consigneRecu(CLE, ref.id, texte);
+  };
+  [{ texte: 'Enregistrer', classe: 'fort', action: ok },
+   { texte: 'Annuler', classe: 'discret', action: () => menuTypes() }].forEach(b => {
+    const el = document.createElement('button'); el.textContent = b.texte; el.className = b.classe;
+    el.onclick = () => { choisi = true; b.action(); }; c.appendChild(el);
+  });
+  $('consigne').addEventListener('keydown', ev => { if (ev.key === 'Enter') ok(); });
+  $('micro').onclick = () => dicter($('consigne'), ok);
 }
 function classer(p, v, u, aq, nom, pers) {
   if (!courant) return;
@@ -348,7 +389,8 @@ function classer(p, v, u, aq, nom, pers) {
   panneau('Enregistrement…', []);
   google.script.run
     .withSuccessHandler(() => { if (courant === ref) panneau('✅ Classé : ' + titre(p) + (v ? ' / ' + v : '') + (u ? ' / ' + u.replace('-', ' ') : '') + (aq ? ' / ' + aq : '') + (nom ? ' : ' + nom : '') + (pers ? ' / ' + pers : '') + (ref.km ? ' / ' + ref.km + ' km' : ''),
-         [{ texte: 'Changer', classe: 'discret large', action: () => menuTypes() }]); })
+         [{ texte: '📝 Consigne', classe: 'discret', action: () => menuConsigne() },
+          { texte: 'Changer', classe: 'discret', action: () => menuTypes() }]); })
     .withFailureHandler(() => { if (courant === ref) menuTypes('⚠️ Échec. Choisis de nouveau :'); })
     .etiqueterRecu(CLE, ref.id, p.nom, v, ref.km || '', u || '', aq || '', nom || '', pers || '');
 }
@@ -603,6 +645,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=7"></script>
+<script src="camera.js?v=8"></script>
 </body>
 </html>
