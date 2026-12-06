@@ -359,6 +359,7 @@ $('photo').addEventListener('change', async ev => {
     google.script.run
       .withSuccessHandler(r => {
         const ref = courant = { id: r.id, km: '' };
+        rafraichirListe();                          // le nouveau reçu apparaît tout de suite en haut
         choisi = false;
         etat('✅', 'Reçu envoyé!', 'Touche pour en photographier un autre');
         if (navigator.vibrate) navigator.vibrate(150);
@@ -532,5 +533,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
+<script src="camera.js?v=2"></script>
 </body>
 </html>
