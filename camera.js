@@ -37,6 +37,9 @@
   #cam .point.on { opacity: 1; }
   #camApercu { position: absolute; inset: 0; z-index: 2; background: #000; display: none; flex-direction: column; }
   #camApercu.on { display: flex; }
+  #camApercu.verrou .bas { pointer-events: none; opacity: .45; }
+  #cam.occupe .declencheur { opacity: .35; pointer-events: none; }
+  #cam.occupe .aide { font-size: 20px; font-weight: 700; }
   #camApercu img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
   #camApercu .bas { padding: 16px 20px calc(env(safe-area-inset-bottom) + 22px); display: flex; flex-direction: column; gap: 12px;
                     background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.85) 30%); }
@@ -197,11 +200,17 @@
     }
     return n ? s2 / n - (s / n) * (s / n) : 0;
   }
+  // Un seul déclic = une seule photo. Le bouton s'éteint tout de suite (on voit que ça a marché),
+  // et les touches suivantes sont ignorées tant que l'aperçu n'est pas affiché.
   let occupe = false;
+  const AIDE = 'Tiens le téléphone à 10-20 cm · tout ce que tu vois sera sur la photo';
   async function photographier() {
     if (!flux || occupe) return;
     occupe = true;
-    try { await prendre(); } finally { occupe = false; }
+    cam.classList.add('occupe'); cam.querySelector('.aide').textContent = '📸 Ne bouge pas…';
+    try { await prendre(); } finally {
+      occupe = false; cam.classList.remove('occupe'); cam.querySelector('.aide').textContent = AIDE;
+    }
   }
   async function prendre() {
     await pointAvantPhoto(flux.getVideoTracks()[0]);
@@ -252,7 +261,10 @@
     const a = $('camApercu'), img = a.querySelector('img'), b = a.querySelector('.compte b');
     if (img.src) URL.revokeObjectURL(img.src);
     img.src = URL.createObjectURL(fichier);
-    a.classList.add('on'); a.classList.remove('note');
+    a.classList.add('on', 'verrou'); a.classList.remove('note');
+    // Les boutons de l'aperçu ne réagissent qu'après 0,9 s : un 2e toucher sur le déclencheur
+    // ne doit pas tomber sur « Envoyer maintenant ».
+    clearTimeout(apercu.verrou); apercu.verrou = setTimeout(() => a.classList.remove('verrou'), 900);
     $('camTexte').value = ''; $('camEnvoyer').textContent = 'Envoyer maintenant';
     a.querySelector('.compte').innerHTML = 'Envoi dans <b>5</b> s';
     let reste = 5; b.textContent = reste;
@@ -291,6 +303,7 @@
     window.CONSIGNE_PHOTO = $('camApercu').classList.contains('note') ? $('camTexte').value.trim() : '';
     $('camApercu').classList.remove('on', 'note');
     fermer();
+    pauseJusqua = Date.now() + 1500;   // un toucher de trop ne rouvre pas la caméra
     if (f) envoyer(f);
   }
   $('camEnvoyer').addEventListener('click', partir);
@@ -319,9 +332,11 @@
     if (f) { fermer(); envoyer(f); }
   });
   // Le gros bouton de l'accueil ouvre la caméra intégrée au lieu de celle du téléphone.
+  let pauseJusqua = 0;
   $('bouton').addEventListener('click', ev => {
     if (document.body.classList.contains('sans-lien')) return;
     ev.preventDefault();
+    if (Date.now() < pauseJusqua || cam.classList.contains('ouvert')) return;
     ouvrir();
   });
   document.addEventListener('visibilitychange', () => {

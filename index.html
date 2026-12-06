@@ -402,6 +402,9 @@ $('photo').addEventListener('change', async ev => {
   if (!f) return;
   const consigne = window.CONSIGNE_PHOTO || ''; window.CONSIGNE_PHOTO = '';   // dictée pendant l'aperçu (caméra de l'app)
   courant = null; cacherPanneau(); fond('');
+  // Jeton unique de cette photo : si elle est renvoyée (réseau coupé, file d'attente), le serveur
+  // reconnaît le jeton et ne crée pas un 2e fichier.
+  const jeton = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
   etat('⏳', 'Envoi en cours…', 'Ne ferme pas l’application');
   try {
     const dataUrl = await preparer(f);
@@ -417,9 +420,16 @@ $('photo').addEventListener('change', async ev => {
         google.script.run
           .withSuccessHandler(a => {
             if (courant !== ref) return;
+            if (a.illisible) {                        // floue ou sans reçu : le serveur ne l'a pas gardée
+              courant = null; cacherPanneau(); rafraichirListe(); compter(-1);
+              etat('⚠️', 'Photo floue : reprends-la', 'Elle n’a pas été gardée. Touche pour reprendre.');
+              if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+              return;
+            }
             ref.km = a.km || '';
             rafraichirListe();
-            if (a.doublon) $('detail').textContent = '⚠️ Doublon possible : déjà envoyé par ' + a.doublon;
+            if (a.remplace) $('detail').textContent = '♻️ Même reçu : la nouvelle photo remplace l’ancienne';
+            else if (a.doublon) $('detail').textContent = '⚠️ Doublon possible : déjà envoyé par ' + a.doublon;
             if (choisi) return;                       // la personne a déjà choisi
             const p = P(a.type);                      // poste reconnu avec certitude, sinon la grille
             if (!p) return menuTypes();
@@ -436,7 +446,7 @@ $('photo').addEventListener('change', async ev => {
           .analyserRecu(CLE, r.id);
       })
       .withFailureHandler(err => etat('⚠️', 'Échec de l’envoi. Touche pour réessayer.', String(err && err.message || err)))
-      .envoyerRecu(CLE, QUI, dataUrl);
+      .envoyerRecu(CLE, QUI, dataUrl, jeton);
     window.CONSIGNE_ENVOI = consigne;   // gardée avec la photo si le réseau manque
   } catch (err) {
     etat('⚠️', 'Photo illisible. Touche pour réessayer.', String(err));
@@ -649,6 +659,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=13"></script>
+<script src="camera.js?v=14"></script>
 </body>
 </html>
