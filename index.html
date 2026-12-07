@@ -82,7 +82,22 @@
   #liste .ligne .m { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #liste .ligne .h { opacity: .7; font-weight: 400; font-size: 14px; margin-right: 8px; }
   #liste .plus { font-size: 14px; opacity: .75; padding-left: 4px; }
-  body.grille #liste, body.envoi #liste { display: none; }
+  body.grille #liste, body.envoi #liste, html.lecture #liste { display: none; }
+  html.lecture #bouton { min-height: 0; gap: 10px; padding: 6px 0; }
+  html.lecture #rond { width: 104px; height: 104px; }
+  html.lecture #rond svg { width: 52px; height: 52px; }
+  html.lecture .roue { width: 50px; height: 50px; border-width: 6px; }
+  html.lecture #texte { font-size: 19px; }
+  html.lecture header { padding-top: 12px; }
+  /* Lecture du reçu : la photo reste à l'écran pendant que l'app la lit (demande de F). */
+  #choix .lecture { grid-column: span 2; position: relative; border-radius: 16px; overflow: hidden; background: #f3f4f6;
+                    display: flex; justify-content: center; }
+  #choix .lecture img { display: block; max-width: 100%; max-height: 34vh; object-fit: contain; }
+  #choix .lecture .balai { position: absolute; left: 0; right: 0; height: 22%; top: -22%;
+                           background: linear-gradient(180deg, rgba(4,120,87,0), rgba(4,120,87,.28), rgba(4,120,87,0));
+                           animation: balai 1.6s ease-in-out infinite; }
+  @keyframes balai { from { top: -22%; } to { top: 100%; } }
+  #choix .etape { grid-column: span 2; text-align: center; color: #6b7280; font-size: 14px; margin-top: 2px; }
   /* Grille des postes : 3 colonnes de tuiles, et le rond rapetisse pour laisser la place. */
   #choix.grille3 { grid-template-columns: repeat(3, 1fr); gap: 8px; max-height: 56vh; overflow-y: auto; padding: 4px; margin: -4px; -webkit-overflow-scrolling: touch; }
   #choix button.tuile { display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -219,6 +234,7 @@ rafraichirListe();
 // ---------- Boutons rapides (tous facultatifs) ----------
 function panneau(question, boutons, style) {
   $('question').textContent = question;
+  document.documentElement.classList.remove('lecture');
   const c = $('choix'); c.innerHTML = ''; c.className = style || '';
   document.body.classList.toggle('grille', style === 'grille3');
   boutons.forEach(b => {
@@ -238,7 +254,7 @@ function panneau(question, boutons, style) {
   });
   $('panneau').style.display = 'block';
 }
-function cacherPanneau() { $('panneau').style.display = 'none'; }
+function cacherPanneau() { $('panneau').style.display = 'none'; document.documentElement.classList.remove('lecture'); }
 
 // Grille des postes. « Automobiles » ouvre ses 6 sous-choix.
 function menuTypes(t) {
@@ -286,7 +302,7 @@ function menuPersonnes(p, detecte) {  // Vêtements : pour qui?
     .map(n => ({ html: '<span class="ic">' + (n === MOI ? '⭐' : '👤') + '</span>' + echap(n) + (n === MOI ? ' (moi)' : ''),
                  classe: 'fort gros' + (n === MOI ? ' moi' : ''),
                           action: () => classer(p, '', 'Perso', '', '', n) }))
-    .concat([{ texte: detecte ? 'Ce n’est pas ça' : '← Retour', classe: 'discret large', action: () => menuTypes() }]));
+    .concat([{ texte: detecte ? '🔄 Reclasser' : '← Retour', classe: 'discret large', action: () => menuTypes() }]));
   if (detecte && navigator.vibrate) navigator.vibrate([80, 60, 80]);
 }
 function suite(p, v) {               // après le poste (et le véhicule) : Bureau ou Perso?
@@ -297,12 +313,12 @@ function menuUsage(p, v, detecte) {
     { html: '<span class="ic">💼</span>Bureau', classe: 'fort gros',
       action: () => p.nom === 'Restaurants' ? menuAvecQui(p, v) : classer(p, v, 'Bureau') },
     { html: '<span class="ic">🏠</span>' + (MOI ? 'Perso ' + echap(MOI) : 'Perso'), classe: 'fort gros', action: () => classer(p, v, PERSO) },
-    { texte: detecte ? 'Ce n’est pas ça' : '← Retour', classe: 'discret large', action: () => menuTypes() }]);
+    { texte: detecte ? '🔄 Reclasser' : '← Retour', classe: 'discret large', action: () => menuTypes() }]);
 }
 function menuVehicules(p, detecte) {
   panneau(titre(p) + (detecte ? ' détecté' : '') + ' : quel véhicule?',
     VEHICULES.map(v => ({ html: '<span class="ic">🚗</span>&nbsp; ' + echap(v), classe: 'fort large', action: () => suite(p, v) }))
-    .concat([{ texte: detecte ? 'Ce n’est pas ça' : '← Retour', classe: 'discret large', action: () => detecte ? menuTypes() : menuAuto() }]));
+    .concat([{ texte: detecte ? '🔄 Reclasser' : '← Retour', classe: 'discret large', action: () => detecte ? menuTypes() : menuAuto() }]));
   if (detecte && navigator.vibrate) navigator.vibrate([80, 60, 80]);
 }
 function menuAvecQui(p, v) {         // Restaurants + Bureau : avec l'équipe ou un client?
@@ -383,6 +399,13 @@ function menuConsigne(avant) {
   $('consigne').addEventListener('keydown', ev => { if (ev.key === 'Enter') ok(); });
   $('micro').onclick = () => dicter($('consigne'), ok);
 }
+// Pendant l'envoi et la lecture : la photo reste à l'écran, sans boutons (l'app travaille, la personne attend).
+function menuLecture(url, etape) {
+  panneau('🔎 Lecture du reçu…', []);
+  document.documentElement.classList.add('lecture');
+  $('choix').innerHTML = '<div class="lecture"><img alt="" src="' + url + '"><div class="balai"></div></div>'
+    + '<div class="etape" id="etape">' + echap(etape || '') + '</div>';
+}
 function classer(p, v, u, aq, nom, pers) {
   if (!courant) return;
   const ref = courant;
@@ -390,7 +413,7 @@ function classer(p, v, u, aq, nom, pers) {
   google.script.run
     .withSuccessHandler(() => { if (courant === ref) panneau('✅ Classé : ' + titre(p) + (v ? ' / ' + v : '') + (u ? ' / ' + u.replace('-', ' ') : '') + (aq ? ' / ' + aq : '') + (nom ? ' : ' + nom : '') + (pers ? ' / ' + pers : '') + (ref.km ? ' / ' + ref.km + ' km' : ''),
          [{ texte: '📝 Consigne', classe: 'discret', action: () => menuConsigne() },
-          { texte: 'Changer', classe: 'discret', action: () => menuTypes() }]); })
+          { texte: '🔄 Reclasser', classe: 'discret', action: () => menuTypes('🔄 Reclasser : quel poste?') }]); })
     .withFailureHandler(() => { if (courant === ref) menuTypes('⚠️ Échec. Choisis de nouveau :'); })
     .etiqueterRecu(CLE, ref.id, p.nom, v, ref.km || '', u || '', aq || '', nom || '', pers || '');
 }
@@ -402,10 +425,13 @@ $('photo').addEventListener('change', async ev => {
   if (!f) return;
   const consigne = window.CONSIGNE_PHOTO || ''; window.CONSIGNE_PHOTO = '';   // dictée pendant l'aperçu (caméra de l'app)
   courant = null; cacherPanneau(); fond('');
+  if (window.URL_PHOTO) URL.revokeObjectURL(window.URL_PHOTO);
+  const urlPhoto = window.URL_PHOTO = URL.createObjectURL(f);
   // Jeton unique de cette photo : si elle est renvoyée (réseau coupé, file d'attente), le serveur
   // reconnaît le jeton et ne crée pas un 2e fichier.
   const jeton = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
   etat('⏳', 'Envoi en cours…', 'Ne ferme pas l’application');
+  menuLecture(urlPhoto, 'Envoi de la photo…');
   try {
     const dataUrl = await preparer(f);
     google.script.run
@@ -416,9 +442,13 @@ $('photo').addEventListener('change', async ev => {
         choisi = false;
         etat('✅', 'Reçu envoyé!', consigne ? '📝 Consigne : ' + consigne : 'Touche pour en photographier un autre');
         if (navigator.vibrate) navigator.vibrate(150);
-        menuTypes('Lecture du reçu… (tu peux aussi choisir)');
+        etat('✅', 'Reçu envoyé!', 'Je lis le reçu…');
+        if ($('etape')) $('etape').textContent = 'Je cherche le commerce, le montant et le poste…';
+        // Si la lecture traîne (réseau faible), on n'attend pas plus de 30 s : la grille s'ouvre.
+        const delai = setTimeout(() => { if (courant === ref && !choisi) menuTypes('⏱️ Lecture trop longue. Choisis le poste :'); }, 30000);
         google.script.run
           .withSuccessHandler(a => {
+            clearTimeout(delai);
             if (courant !== ref) return;
             if (a.illisible) {                        // floue ou sans reçu : le serveur ne l'a pas gardée
               courant = null; cacherPanneau(); rafraichirListe(); compter(-1);
@@ -428,27 +458,28 @@ $('photo').addEventListener('change', async ev => {
             }
             ref.km = a.km || '';
             rafraichirListe();
+            if (a.marchand || a.montant) $('texte').textContent = [a.marchand, a.montant].filter(Boolean).join(' · ');
+            $('detail').textContent = consigne ? '📝 Consigne : ' + consigne : '';
             if (a.ajoutee) $('detail').textContent = '📎 Même dépense : photo ' + a.ajoutee + ' ajoutée à la ligne existante';
             else if (a.doublon) $('detail').textContent = '⚠️ Doublon possible : déjà envoyé par ' + a.doublon;
             if (choisi) return;                       // la personne a déjà choisi
             const p = P(a.type);                      // poste reconnu avec certitude, sinon la grille
-            if (!p) return menuTypes();
+            if (!p) return menuTypes('🤔 Je n’ai pas reconnu le poste. Choisis-le :');
             montrerCategorie(p);
             if (p.auto) menuVehicules(p, true);
             else if (p.direct) classer(p, '', 'Perso');      // Épicerie : classée toute seule
             else if (p.personne) menuPersonnes(p, true);
             else if (p.usage) menuUsage(p, '', true);
-            else panneau(titre(p) + ' détecté. C’est bien ça?', [
-              { texte: 'Oui', classe: 'fort', action: () => classer(p, '', '') },
-              { texte: 'Autre poste', classe: 'discret', action: () => menuTypes() }]);
+            else classer(p, '', '');                  // classé tout seul ; « Changer » reste possible
           })
-          .withFailureHandler(() => { if (courant === ref && !choisi) menuTypes(); })
+          .withFailureHandler(() => { clearTimeout(delai); if (courant === ref && !choisi) menuTypes('⚠️ Lecture impossible. Choisis le poste :'); })
           .analyserRecu(CLE, r.id);
       })
-      .withFailureHandler(err => etat('⚠️', 'Échec de l’envoi. Touche pour réessayer.', String(err && err.message || err)))
+      .withFailureHandler(err => { cacherPanneau(); etat('⚠️', 'Échec de l’envoi. Touche pour réessayer.', String(err && err.message || err)); })
       .envoyerRecu(CLE, QUI, dataUrl, jeton);
     window.CONSIGNE_ENVOI = consigne;   // gardée avec la photo si le réseau manque
   } catch (err) {
+    cacherPanneau();
     etat('⚠️', 'Photo illisible. Touche pour réessayer.', String(err));
   }
 });
@@ -600,6 +631,7 @@ function zoneDuRecu(img) {
                 pastille((await enAttente()).length);
                 const t = document.getElementById('texte'), d = document.getElementById('detail');
                 document.body.className = 'ok';
+                if (window.cacherPanneau) cacherPanneau();
                 if (t) t.textContent = '📥 Photo gardée sur le téléphone';
                 if (d) d.textContent = 'Elle partira toute seule dès que le réseau revient';
                 if (navigator.vibrate) navigator.vibrate(150);
@@ -659,6 +691,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=15"></script>
+<script src="camera.js?v=16"></script>
 </body>
 </html>
