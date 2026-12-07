@@ -72,7 +72,7 @@
     + '<button class="declencheur" id="camPhoto" aria-label="Prendre la photo"></button>'
     + '<button class="petit" id="camGalerie">Galerie</button></div>'
     + '<input id="camFichier" type="file" accept="image/*" hidden>'
-    + '<div id="camApercu"><img alt=""><div class="bas"><div class="compte">Envoi dans <b>5</b> s</div>'
+    + '<div id="camApercu"><img alt=""><div class="bas"><div class="compte">Envoi dans <b>2</b> s</div>'
     + '<div id="camNote"><textarea id="camTexte" placeholder="Ex. : l’encre et le papier sont pour le bureau"></textarea>'
     + '<button id="camMicro" aria-label="Dicter">🎤</button></div>'
     + '<button id="camConsigne">📝 Consigne (ex. : articles pour le bureau)</button>'
@@ -253,7 +253,7 @@
     }
     apercu(new File([blob], 'recu.jpg', { type: blob.type || 'image/jpeg' }));
   }
-  // Aperçu 5 secondes : on voit la photo, on peut l'annuler pour en reprendre une. Sinon elle part
+  // Aperçu 2 secondes (demande de F, 2026-12-07 ; avant 5 s) : on voit la photo, on peut l'annuler pour en reprendre une. Sinon elle part
   // et l'app revient à la page d'accueil.
   let minuterie = null, enAttente = null;
   function apercu(fichier) {
@@ -266,8 +266,8 @@
     // ne doit pas tomber sur « Envoyer maintenant ».
     clearTimeout(apercu.verrou); apercu.verrou = setTimeout(() => a.classList.remove('verrou'), 900);
     $('camTexte').value = ''; $('camEnvoyer').textContent = 'Envoyer maintenant';
-    a.querySelector('.compte').innerHTML = 'Envoi dans <b>5</b> s';
-    let reste = 5; b.textContent = reste;
+    a.querySelector('.compte').innerHTML = 'Envoi dans <b>2</b> s';
+    let reste = 2; b.textContent = reste;
     clearInterval(minuterie);
     minuterie = setInterval(() => { reste--; a.querySelector('.compte b').textContent = reste; if (reste <= 0) partir(); }, 1000);
   }
