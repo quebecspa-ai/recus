@@ -516,14 +516,53 @@ function menuLecture(url, etape) {
 function classer(p, v, u, aq, nom, pers) {
   if (!courant) return;
   const ref = courant;
-  panneau('Enregistrement…', []);
-  google.script.run
-    .withSuccessHandler(() => { if (courant !== ref) return;
-      ref.classe = { poste: titre(p), details: [v, u ? u.replace('-', ' ') : '', aq, nom, pers, ref.km ? ref.km + ' km' : ''].filter(Boolean).join(' / ') };
-      resume(); })
-    .withFailureHandler(() => { if (courant === ref) menuTypes('⚠️ Échec. Choisis de nouveau :'); })
-    .etiqueterRecu(CLE, ref.id, p.nom, v, ref.km || '', u || '', aq || '', nom || '', pers || '');
+  // Demande de F (2026-12-08) : « C'est inscrit » tout de suite ; l'enregistrement se fait en arrière-plan.
+  ref.classe = { poste: titre(p), details: [v, u ? u.replace('-', ' ') : '', aq, nom, pers, ref.km ? ref.km + ' km' : ''].filter(Boolean).join(' / ') };
+  mettreEnFile([CLE, ref.id, p.nom, v || '', ref.km || '', u || '', aq || '', nom || '', pers || ''], ref.lu && ref.lu.marchand);
+  resume();
 }
+// File des classements, gardée sur le téléphone (localStorage) : rien ne se perd si le réseau coupe ou si l'app se ferme.
+// Un seul envoi à la fois, dans l'ordre ; nouvel essai après 15 s, à chaque minute, au retour du réseau et à l'ouverture.
+// Après 3 échecs, une pastille jaune le dit sur l'accueil (elle disparaît quand ça passe).
+const REFUS = /Clé invalide|inconnu|hors du dossier|introuvable|not found/i;   // erreur définitive : inutile de réessayer
+function fileClassements() { try { return JSON.parse(localStorage.getItem('classements') || '[]'); } catch (e) { return []; } }
+function garderFile(l) { try { localStorage.setItem('classements', JSON.stringify(l)); } catch (e) {} pastilleClassements(l); }
+function mettreEnFile(args, quoi) {
+  const l = fileClassements().filter(x => x.args[1] !== args[1]);   // un nouveau choix remplace l'ancien pour la même photo
+  l.push({ args: args, quoi: quoi || '', essais: 0 }); garderFile(l); viderClassements();
+}
+function pastilleClassements(l) {
+  let el = $('classementsAttente');
+  if (!el) { el = document.createElement('div'); el.id = 'classementsAttente';
+    el.style.cssText = 'display:none;margin:10px 0 0 8px;font-size:14px;background:#fbbf24;color:#000;padding:6px 12px;border-radius:999px';
+    el.onclick = () => { const f = fileClassements(); f.forEach(x => x.essais = 0); garderFile(f); viderClassements(); };
+    $('compteur').parentNode.insertBefore(el, $('compteur').nextSibling); }
+  const bloques = l.filter(x => x.essais >= 3).length;
+  el.textContent = '⏳ ' + l.length + (l.length > 1 ? ' classements' : ' classement') + ' en attente de réseau · touche pour réessayer';
+  el.style.display = bloques ? 'inline-block' : 'none';
+}
+let envoiClassement = false;
+function viderClassements() {
+  if (envoiClassement) return;
+  const l = fileClassements(); pastilleClassements(l);
+  if (!l.length) return;
+  envoiClassement = true;
+  const q = l[0], fini = (ok, err) => {
+    envoiClassement = false;
+    let f = fileClassements();
+    const i = f.findIndex(x => x.args[1] === q.args[1] && x.args[2] === q.args[2] && x.args[5] === q.args[5]);
+    if (ok || REFUS.test(String(err && err.message || err || ''))) { if (i >= 0) f.splice(i, 1); }
+    else if (i >= 0) f[i].essais++;
+    garderFile(f);
+    if (ok) { rafraichirListe(); if (f.length) viderClassements(); }
+    else if (f.length) setTimeout(viderClassements, 15000);
+  };
+  const r = google.script.run.withSuccessHandler(() => fini(true)).withFailureHandler(e => fini(false, e));
+  r.etiqueterRecu.apply(r, q.args);
+}
+window.addEventListener('online', viderClassements);
+setInterval(viderClassements, 60000);
+setTimeout(viderClassements, 2000);
 
 // ---------- Photo ----------
 $('photo').addEventListener('change', async ev => {
@@ -832,6 +871,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=21"></script>
+<script src="camera.js?v=22"></script>
 </body>
 </html>
