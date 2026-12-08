@@ -256,7 +256,7 @@ function panneau(question, boutons, style) {
     el.className = b.classe || '';
     el.onclick = () => {
       choisi = true;
-      if ((b.classe || '').indexOf('discret') >= 0) return b.action();
+      if ((b.classe || '').indexOf('discret') >= 0 || b.immediat) return b.action();   // immediat : ouvre l'appareil photo pendant le toucher
       // Le bouton choisi grossit (et son icône encore plus), les autres pâlissent.
       c.classList.add('verrou');
       [...c.children].forEach(x => x.classList.add(x === el ? 'choisi' : 'pas-choisi'));
@@ -431,8 +431,10 @@ function resume() {
   const date = lu.date ? new Date(lu.date + 'T12:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
   const lignes = [['Commerce', lu.marchand || '—'], ['Date', date], ['Total', lu.montant || '—'],
                   ['Poste', c.poste || 'pas encore classé']].concat(c.details ? [['Détails', c.details]] : [])
-                  .concat(ref.consigne ? [['Consigne', ref.consigne]] : []);
-  panneau('✅ Inscrit dans ton fichier', [
+                  .concat(ref.consigne ? [['Consigne', ref.consigne]] : [])
+                  .concat(ref.photos > 1 ? [['Photos', ref.photos + ' pièces sur la même ligne']] : []);
+  panneau(ref.photos > 1 ? '📎 Pièce ' + ref.photos + ' ajoutée à cette facture' : '✅ Inscrit dans ton fichier', [
+    { texte: '📎 Ajouter une pièce à cette facture', classe: 'fort large', immediat: true, action: () => { clearTimeout(minuterie); ajouterPiece(ref); } },
     { texte: '🔄 Reclasser', classe: 'discret', action: () => { clearTimeout(minuterie); menuTypes('🔄 Reclasser : quel poste?'); } },
     { texte: '✏️ Corriger le total', classe: 'discret', action: () => { clearTimeout(minuterie); menuMontant(); } },
     { texte: '📝 Consigne', classe: 'discret', action: () => { clearTimeout(minuterie); menuConsigne(); } },
@@ -444,6 +446,14 @@ function resume() {
     + '<div class="minuterie"><div></div></div>');
   minuterie = setTimeout(() => { if (courant === ref) cacherPanneau(); }, 10000);
   $('panneau').onpointerdown = () => { clearTimeout(minuterie); const m = ch.querySelector('.minuterie'); if (m) m.classList.add('arret'); };
+}
+// Bouton 📎 (demande de F, 2026-12-08) : 2e, 3e… pièce justificative de la même facture.
+// La prochaine photo (dans les 3 minutes) va sur la même ligne du tableur (Photo 2 à 10) au lieu d'une nouvelle ligne.
+function ajouterPiece(ref) {
+  window.PIECE_DE = { ref: ref, quand: Date.now() };
+  cacherPanneau();
+  etat('📎', 'Photographie la pièce suivante', 'Elle ira avec ' + ((ref.lu && ref.lu.marchand) || 'ce reçu'));
+  $('bouton').click();
 }
 // Corriger le total à la main (ex. la lecture a pris la taxe au lieu du total).
 function menuMontant() {
@@ -493,6 +503,9 @@ $('photo').addEventListener('change', async ev => {
   ev.target.value = '';
   if (!f) return;
   const consigne = window.CONSIGNE_PHOTO || ''; window.CONSIGNE_PHOTO = '';   // dictée pendant l'aperçu (caméra de l'app)
+  const piece = window.PIECE_DE && Date.now() - window.PIECE_DE.quand < 180000 ? window.PIECE_DE.ref : null;
+  window.PIECE_DE = null;
+  if (piece) return envoyerPiece(f, piece);
   courant = null; cacherPanneau(); fond('');
   if (window.URL_PHOTO) URL.revokeObjectURL(window.URL_PHOTO);
   const urlPhoto = window.URL_PHOTO = URL.createObjectURL(f);
@@ -553,6 +566,35 @@ $('photo').addEventListener('change', async ev => {
     etat('⚠️', 'Photo illisible. Touche pour réessayer.', String(err));
   }
 });
+
+// Pièce de la même facture : envoi, lecture (elle complète seulement les cases vides), puis retour au résumé.
+async function envoyerPiece(f, ref) {
+  courant = null; cacherPanneau();
+  if (window.URL_PHOTO) URL.revokeObjectURL(window.URL_PHOTO);
+  const urlPhoto = window.URL_PHOTO = URL.createObjectURL(f);
+  const jeton = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  etat('⏳', 'Envoi de la pièce…', 'Ne ferme pas l’application');
+  menuLecture(urlPhoto, 'Envoi de la pièce…');
+  try {
+    const dataUrl = await preparer(f);
+    google.script.run
+      .withSuccessHandler(r => {
+        if ($('etape')) $('etape').textContent = 'Je l’ajoute à la facture…';
+        const fin = n => {
+          courant = ref; ref.photos = n || (ref.photos || 1) + 1; ref.url = urlPhoto;
+          etat('📎', 'Pièce ajoutée', [(ref.lu && ref.lu.marchand), (ref.lu && ref.lu.montant)].filter(Boolean).join(' · '));
+          if (navigator.vibrate) navigator.vibrate(150);
+          resume();
+        };
+        google.script.run.withSuccessHandler(a => fin(a && a.ajoutee)).withFailureHandler(() => fin(0)).analyserRecu(CLE, r.id);
+      })
+      .withFailureHandler(err => { cacherPanneau(); etat('⚠️', 'Échec de l’envoi de la pièce. Touche pour réessayer.', String(err && err.message || err)); })
+      .envoyerRecu(CLE, QUI, dataUrl, jeton, ref.id);
+  } catch (err) {
+    cacherPanneau();
+    etat('⚠️', 'Photo illisible. Touche pour réessayer.', String(err));
+  }
+}
 
 function chargerImage(f) {
   return new Promise((ok, ko) => {
@@ -761,6 +803,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=19"></script>
+<script src="camera.js?v=20"></script>
 </body>
 </html>
