@@ -199,7 +199,7 @@ function echap(t) { return String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '
 // Couleur de fond selon le poste (bleu nuit tant qu'aucun n'est choisi).
 function fond(p) { document.documentElement.style.setProperty('--fond', (p && p.couleur) || '#1e3a5f'); }
 const tuile = (icone, texte) => '<span class="ic">' + icone + '</span><span class="lib">' + echap(texte) + '</span>';
-const titre = p => p.icone + ' ' + (p.auto ? 'Auto : ' : p.maison ? 'Maison : ' : '') + p.court;
+const titre = p => p.icone + ' ' + (p.auto ? 'Auto : ' : p.maison ? 'Maison : ' : '') + p.court;   // Santé : le nom suffit
 
 const $ = id => document.getElementById(id);
 let courant = null;   // { id, km } de la dernière photo envoyée
@@ -272,12 +272,15 @@ function cacherPanneau() { $('panneau').style.display = 'none'; document.documen
 // Grille des postes. « Automobiles » ouvre ses 6 sous-choix.
 function menuTypes(t) {
   fond(null); if (document.body.className === 'cat') document.body.className = 'ok';
-  // 1re rangée : les plus fréquents (Essence, Épicerie, Vêtements), puis Automobiles (6 choix) et le reste.
-  const premiers = ['Essences', 'Épicerie', 'Vêtements'].map(P);
-  const reste = POSTES.filter(p => !p.auto && !p.maison && !p.cache && !premiers.includes(p));
+  // Ordre voulu par F (2026-12-08) : Essence, Restaurant, Épicerie, puis Santé et soins (2 choix), Vêtements,
+  // Automobiles (6 choix), Maison et le reste.
+  const premiers = ['Essences', 'Restaurants', 'Épicerie'].map(P), apres = [P('Vêtements')];
+  const reste = POSTES.filter(p => !p.auto && !p.maison && !p.sante && !p.cache && !premiers.includes(p) && !apres.includes(p));
   const t1 = p => ({ html: tuile(p.icone, p.court), classe: 'tuile', action: () => choisirPoste(p) });
   panneau(t || 'Quel poste? (facultatif)',
-    premiers.map(t1).concat([{ html: tuile('🚗', 'Automobiles'), classe: 'tuile', action: () => menuAuto() },
+    premiers.map(t1).concat([{ html: tuile('🩺', 'Santé et soins'), classe: 'tuile', action: () => menuSante() }])
+    .concat(apres.map(t1))
+    .concat([{ html: tuile('🚗', 'Automobiles'), classe: 'tuile', action: () => menuAuto() },
                              { html: tuile('🏠', 'Maison'), classe: 'tuile', action: () => menuMaison() }])
     .concat(reste.map(t1))
     .concat([{ texte: '📝 Consigne (ex. : 5 articles pour le bureau)', classe: 'discret large3', action: () => menuConsigne() }]), 'grille3');
@@ -286,6 +289,12 @@ function menuAuto(t) {
   fond(P('Essences'));
   panneau(t || '🚗 Automobiles : quel poste?',
     POSTES.filter(p => p.auto).map(p => ({ html: tuile(p.icone, p.court), classe: 'tuile fort', action: () => choisirPoste(p) }))
+    .concat([{ texte: '← Tous les postes', classe: 'discret large3', action: () => menuTypes() }]), 'grille3');
+}
+function menuSante(t) {
+  fond(P('Santé'));
+  panneau(t || '🩺 Santé et soins : lequel?',
+    POSTES.filter(p => p.sante).map(p => ({ html: tuile(p.icone, p.court), classe: 'tuile fort', action: () => choisirPoste(p) }))
     .concat([{ texte: '← Tous les postes', classe: 'discret large3', action: () => menuTypes() }]), 'grille3');
 }
 function menuMaison(t) {
@@ -752,6 +761,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=18"></script>
+<script src="camera.js?v=19"></script>
 </body>
 </html>
