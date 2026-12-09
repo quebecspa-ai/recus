@@ -65,6 +65,8 @@
   #choix button:active { transform: scale(.97); background: var(--vert-clair); }
   #choix button.fort { background: var(--fond, #1e3a5f); transition: background-color .6s; color: #fff; box-shadow: none; text-align: center; font-size: 18px; padding: 18px; }
   #choix button.large { grid-column: span 2; }
+  html.lecture #choix button { grid-column: 1 / -1; margin-top: 8px; }
+  #choix button.piece { background: #fef3c7; border: 2px dashed #d97706; color: #92400e; text-align: center; font-size: 18px; padding: 16px; box-shadow: none; }
   #choix button { position: relative; transition: transform .4s cubic-bezier(.2,1.6,.4,1), opacity .3s, box-shadow .3s, background-color .6s; }
   #choix button .ic { display: inline-block; transition: transform .4s cubic-bezier(.2,1.6,.4,1), margin .4s; }
   #choix.verrou { pointer-events: none; }
@@ -579,11 +581,57 @@ function menuMontant() {
   setTimeout(() => { $('montant').focus(); $('montant').select(); }, 100);
 }
 // Pendant l'envoi et la lecture : la photo reste à l'écran, sans boutons (l'app travaille, la personne attend).
-function menuLecture(url, etape) {
-  panneau('🔎 Lecture du reçu…', []);
+// Demande de F (2026-12-09) : pendant la lecture, « 📎 Pièce 2 du même achat » pour enchaîner les pièces
+// (reçu, relevé de carte, prescription) ; l'app conclut seulement après « C'est tout ».
+function menuLecture(url, etape, achat) {
+  panneau(achat && achat.pieces > 1 ? '📎 Pièces du même achat' : '🔎 Lecture du reçu…', []);
   document.documentElement.classList.add('lecture');
   $('choix').innerHTML = '<div class="lecture"><img alt="" src="' + url + '"><div class="balai"></div></div>'
     + '<div class="etape" id="etape">' + echap(etape || '') + '</div>';
+  if (!achat || achat.fini) return;
+  const b = document.createElement('button');
+  b.className = 'piece'; b.textContent = '📎 Pièce ' + (achat.pieces + 1) + ' du même achat';
+  b.onclick = () => { achat.attendre = true; window.PIECE_SUITE = { achat: achat, quand: Date.now() }; $('bouton').click(); };
+  $('choix').appendChild(b);
+  if (achat.pieces > 1) {
+    const t = document.createElement('button');
+    t.className = 'fort'; t.textContent = '✅ C’est tout, continuer';
+    t.onclick = () => terminerAchat(achat);
+    $('choix').appendChild(t);
+  }
+}
+function terminerAchat(achat) {
+  window.PIECE_SUITE = null;
+  achat.fini = true; achat.attendre = false;
+  const suite = achat.suite; achat.suite = null;
+  if (suite) return suite();
+  menuLecture(achat.url, 'Je lis le reçu…');   // la lecture du reçu principal n'est pas finie : elle conclura
+}
+async function envoyerPieceSuite(f, achat) {
+  achat.pieces++;
+  const n = achat.pieces, urlPhoto = URL.createObjectURL(f);
+  const jeton = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  etat('⏳', 'Envoi de la pièce ' + n + '…', 'Ne ferme pas l’application');
+  menuLecture(urlPhoto, 'Envoi de la pièce ' + n + '…', achat);
+  try {
+    const dataUrl = await preparer(f);
+    const id = await achat.id;
+    if (!id) throw new Error('le reçu principal n’a pas été envoyé');
+    google.script.run
+      .withSuccessHandler(async r => {
+        etat('📎', 'Pièce ' + n + ' ajoutée', 'Une autre pièce, ou « C’est tout »');
+        if ($('etape') && !achat.fini) $('etape').textContent = '✅ Pièce ' + n + ' ajoutée.';
+        if (navigator.vibrate) navigator.vibrate(150);
+        await achat.analyse;   // la ligne du reçu principal doit exister avant d'y joindre la pièce
+        google.script.run.withSuccessHandler(a => { envoyerAllege(r.id, urlPhoto, a && a.cadre); rafraichirListe(); })
+          .withFailureHandler(() => {}).analyserRecu(CLE, r.id);
+      })
+      .withFailureHandler(err => { if ($('etape')) $('etape').textContent = '⚠️ Pièce ' + n + ' non envoyée : ' + (err && err.message || err); achat.pieces--; })
+      .envoyerRecu(CLE, QUI, dataUrl, jeton, id);
+  } catch (err) {
+    achat.pieces--;
+    if ($('etape')) $('etape').textContent = '⚠️ Pièce illisible : ' + err;
+  }
 }
 function classer(p, v, u, aq, nom, pers) {
   if (!courant) return;
@@ -738,6 +786,9 @@ $('photo').addEventListener('change', async ev => {
   if (!f) return;
   const consigne = window.CONSIGNE_PHOTO || ''; window.CONSIGNE_PHOTO = '';   // dictée pendant l'aperçu (caméra de l'app)
   cacherDernier();
+  const suite = window.PIECE_SUITE && Date.now() - window.PIECE_SUITE.quand < 300000 ? window.PIECE_SUITE.achat : null;
+  window.PIECE_SUITE = null;
+  if (suite) return envoyerPieceSuite(f, suite);
   const piece = window.PIECE_DE && Date.now() - window.PIECE_DE.quand < 180000 ? window.PIECE_DE.ref : null;
   window.PIECE_DE = null;
   if (piece) return envoyerPiece(f, piece);
@@ -748,24 +799,31 @@ $('photo').addEventListener('change', async ev => {
   // reconnaît le jeton et ne crée pas un 2e fichier.
   const jeton = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
   etat('⏳', 'Envoi en cours…', 'Ne ferme pas l’application');
-  menuLecture(urlPhoto, 'Envoi de la photo…');
+  const achat = { pieces: 1, url: urlPhoto, attendre: false, fini: false, suite: null };
+  achat.id = new Promise(ok => achat.resoudre = ok);
+  achat.analyse = new Promise(ok => achat.analyseFinie = ok);
+  menuLecture(urlPhoto, 'Envoi de la photo…', achat);
   try {
     const dataUrl = await preparer(f);
     google.script.run
       .withSuccessHandler(r => {
         const ref = courant = { id: r.id, km: '', consigne: consigne, url: urlPhoto };
+        achat.resoudre(r.id); achat.ref = ref;
         if (consigne) google.script.run.withSuccessHandler(() => {}).withFailureHandler(() => {}).consigneRecu(CLE, r.id, consigne);
         rafraichirListe();                          // le nouveau reçu apparaît tout de suite en haut
         choisi = false;
         etat('✅', 'Reçu envoyé!', consigne ? '📝 Consigne : ' + consigne : 'Touche pour en photographier un autre');
         if (navigator.vibrate) navigator.vibrate(150);
         etat('✅', 'Reçu envoyé!', 'Je lis le reçu…');
-        if ($('etape')) $('etape').textContent = 'Je cherche le commerce, le montant et le poste…';
+        if ($('etape') && !achat.attendre) $('etape').textContent = 'Je cherche le commerce, le montant et le poste…';
+        // Quand on enchaîne des pièces, la conclusion attend « C'est tout ».
+        const plusTard = fn => { if (achat.attendre) achat.suite = fn; else fn(); };
         // Si la lecture traîne (réseau faible), on n'attend pas plus de 30 s : la grille s'ouvre.
-        const delai = setTimeout(() => { if (courant === ref && !choisi) menuTypes('⏱️ Lecture trop longue. Choisis le poste :'); }, 30000);
+        const delai = setTimeout(() => { if (courant === ref && !choisi) plusTard(() => { if (courant === ref && !choisi) menuTypes('⏱️ Lecture trop longue. Choisis le poste :'); }); }, 30000);
         google.script.run
           .withSuccessHandler(a => {
             clearTimeout(delai);
+            achat.analyseFinie();
             if (courant !== ref) return;
             if (a.illisible) {                        // floue ou sans reçu : le serveur ne l'a pas gardée
               courant = null; cacherPanneau(); rafraichirListe(); compter(-1);
@@ -777,6 +835,13 @@ $('photo').addEventListener('change', async ev => {
             ref.lu = { marchand: a.marchand || '', montant: a.montant || '', date: a.date || '' };
             envoyerAllege(r.id, urlPhoto, a.cadre);
             rafraichirListe();
+            plusTard(() => conclure(a));
+          })
+          .withFailureHandler(() => { clearTimeout(delai); achat.analyseFinie(); if (courant === ref && !choisi) plusTard(() => { if (courant === ref && !choisi) menuTypes('⚠️ Lecture impossible. Choisis le poste :'); }); })
+          .analyserRecu(CLE, r.id);
+        function conclure(a) {
+            if (courant !== ref) return;
+            achat.fini = true; window.PIECE_SUITE = null;
             if (a.marchand || a.montant) $('texte').textContent = [a.marchand, a.montant].filter(Boolean).join(' · ');
             $('detail').textContent = consigne ? '📝 Consigne : ' + consigne : '';
             if (a.ajoutee) $('detail').textContent = '📎 Même dépense : photo ' + a.ajoutee + ' ajoutée à la ligne existante';
@@ -790,11 +855,9 @@ $('photo').addEventListener('change', async ev => {
             else if (p.personne) menuPersonnes(p, true);
             else if (p.usage) menuUsage(p, '', true);
             else classer(p, '', '');                  // classé tout seul ; « Changer » reste possible
-          })
-          .withFailureHandler(() => { clearTimeout(delai); if (courant === ref && !choisi) menuTypes('⚠️ Lecture impossible. Choisis le poste :'); })
-          .analyserRecu(CLE, r.id);
+        }
       })
-      .withFailureHandler(err => { cacherPanneau(); etat('⚠️', 'Échec de l’envoi. Touche pour réessayer.', String(err && err.message || err)); })
+      .withFailureHandler(err => { achat.resoudre(null); achat.analyseFinie(); cacherPanneau(); etat('⚠️', 'Échec de l’envoi. Touche pour réessayer.', String(err && err.message || err)); })
       .envoyerRecu(CLE, QUI, dataUrl, jeton);
     window.CONSIGNE_ENVOI = consigne;   // gardée avec la photo si le réseau manque
   } catch (err) {
@@ -1039,6 +1102,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=25"></script>
+<script src="camera.js?v=26"></script>
 </body>
 </html>
