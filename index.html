@@ -754,7 +754,7 @@ $('impPreparer').onclick = async () => {
           const img = await image(url);
           morceaux.push({ img: img, url: url, legende: [r.date, r.commerce, typeof r.total === 'number' ? r.total.toFixed(2).replace('.', ',') + ' $' : r.total,
                                                          id === r.id ? '' : 'pièce ' + ([r.id].concat(r.autres).indexOf(id) + 1)].filter(Boolean).join(' · ') });
-        } catch (e) { morceaux.push({ erreur: true, legende: r.commerce + ' : image introuvable' }); }
+        } catch (e) { morceaux.push({ erreur: true, legende: r.commerce + ' (' + r.date + ') : photo non chargée — ' + String(e && e.message || e || '?').slice(0, 80) }); }
       }
     }
     mettreEnPage(morceaux);
@@ -1110,6 +1110,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=27"></script>
+<script src="camera.js?v=28"></script>
 </body>
 </html>

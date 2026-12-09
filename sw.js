@@ -1,5 +1,5 @@
 // Garde l'app sur le téléphone pour qu'elle s'ouvre vite, même avec un réseau faible.
-const CACHE = 'recus-v27';
+const CACHE = 'recus-v28';
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'apple-touch-icon.png', 'favicon.png', 'camera.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
