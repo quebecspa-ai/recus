@@ -280,6 +280,7 @@ function rafraichirListe() {
     l.slice(0, 5).forEach(r => {
       const d = document.createElement('div'); d.className = 'ligne';
       d.innerHTML = '<span class="m"><span class="h">' + echap(r.heure) + '</span>' + (r.doublon ? (/^même dépense/.test(r.doublon) ? '📎 ' : '⚠️ ') : '') + (r.retour ? '↩️ ' : '')
+        + (r.courriel ? (/^envoyé/.test(r.courriel) ? '📧 ' : '⏳📧 ') : '')
         + echap(r.marchand || 'Reçu') + '</span><span>' + echap(r.montant || '') + '</span>';
       L.appendChild(d);
     });
@@ -289,12 +290,36 @@ function rafraichirListe() {
       const n = parseFloat(String(r.montant || '').replace(/[^\d,.-]/g, '').replace(',', '.'));
       return t + (isNaN(n) ? 0 : n);
     }, 0);
+    suivreSante(l);
     const argent = total.toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
     $('compteur').textContent = l.length ? (l.length + (l.length > 1 ? ' reçus envoyés' : ' reçu envoyé') + ' aujourd’hui · ' + argent)
                                          : 'Aucun reçu envoyé aujourd’hui';
   }).recusDuJour(CLE, QUI);
 }
 rafraichirListe();
+
+// Réclamation santé (F, 2026-12-09) : le serveur envoie le courriel de réclamation quelques minutes après le classement
+// (le temps d'ajouter les pièces avec 📎). On vérifie chaque minute et on confirme à l'écran quand il est parti.
+function santeAttendus() { try { return JSON.parse(localStorage.getItem('santeAttendus') || '{}'); } catch (e) { return {}; } }
+function attendreSante(id) { const a = santeAttendus(); a[id] = Date.now(); try { localStorage.setItem('santeAttendus', JSON.stringify(a)); } catch (e) {} }
+let veilleSante = null;
+function suivreSante(l) {
+  const a = santeAttendus(); let change = false;
+  l.forEach(r => { if (r.id in a && /^envoyé/.test(r.courriel || '')) { delete a[r.id]; change = true; annonce('📧 Courriel de réclamation envoyé (assurance santé, ' + (r.marchand || 'reçu') + ')'); } });
+  Object.keys(a).forEach(id => { if (Date.now() - a[id] > 3600000) { delete a[id]; change = true; } });   // après 1 h on arrête de surveiller
+  if (change) try { localStorage.setItem('santeAttendus', JSON.stringify(a)); } catch (e) {}
+  clearTimeout(veilleSante);
+  if (Object.keys(a).length) veilleSante = setTimeout(rafraichirListe, 60000);
+}
+function annonce(t) {
+  let el = $('annonce');
+  if (!el) { el = document.createElement('div'); el.id = 'annonce';
+    el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:18px;z-index:60;background:#065f46;color:#fff;font-size:17px;font-weight:600;padding:14px 16px;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.3)';
+    el.onclick = () => el.style.display = 'none'; document.body.appendChild(el); }
+  el.textContent = t; el.style.display = 'block';
+  clearTimeout(el.minut); el.minut = setTimeout(() => el.style.display = 'none', 12000);
+  if (navigator.vibrate) navigator.vibrate([60, 80, 60]);
+}
 
 // ---------- Boutons rapides (tous facultatifs) ----------
 function panneau(question, boutons, style) {
@@ -488,6 +513,7 @@ function resume() {
   document.body.className = 'ok';
   $('texte').textContent = ref.photos > 1 ? '📎 Pièce ' + ref.photos + ' ajoutée' : '✅ C’est inscrit';
   $('detail').textContent = [lu.marchand, lu.montant, c.poste].filter(Boolean).join(' · ') || 'Touche pour photographier le suivant';
+  if (c.sante) $('detail').textContent += ' — 📧 le courriel pour l’assurance part dans quelques minutes : ajoute la prescription ou le relevé de carte avec 📎';
   $('dernier').classList.add('voir');
   $('dernierPiece').onclick = () => { cacherDernier(); ajouterPiece(ref); };
   $('dernierDetails').onclick = () => { clearTimeout(finDernier); courant = ref; resumeDetaille(); };
@@ -565,7 +591,10 @@ function classer(p, v, u, aq, nom, pers) {
   // Demande de F (2026-12-08) : « C'est inscrit » tout de suite ; l'enregistrement se fait en arrière-plan.
   ref.classe = { poste: titre(p), details: [v, u ? u.replace('-', ' ') : '', aq, nom, pers, ref.km ? ref.km + ' km' : ''].filter(Boolean).join(' / ') };
   mettreEnFile([CLE, ref.id, p.nom, v || '', ref.km || '', u || '', aq || '', nom || '', pers || ''], ref.lu && ref.lu.marchand);
+  ref.classe.sante = p.nom === 'Santé';
+  if (ref.classe.sante) attendreSante(ref.id);
   resume();
+  if (ref.classe.sante) setTimeout(rafraichirListe, 60000);
 }
 // File des classements, gardée sur le téléphone (localStorage) : rien ne se perd si le réseau coupe ou si l'app se ferme.
 // Un seul envoi à la fois, dans l'ordre ; nouvel essai après 15 s, à chaque minute, au retour du réseau et à l'ouverture.
@@ -1010,6 +1039,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=24"></script>
+<script src="camera.js?v=25"></script>
 </body>
 </html>
