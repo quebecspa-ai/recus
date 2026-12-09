@@ -22,7 +22,7 @@
          background-image: radial-gradient(120% 80% at 20% 0%, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 55%),
                            linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.35) 100%);
          padding-top: env(safe-area-inset-top); }
-  header { padding: 22px 24px 0; }
+  header { padding: 22px 24px 0; position: relative; }
   #bonjour { font-size: 17px; opacity: .85; }
   h1 { margin: 2px 0 0; font-size: 34px; font-weight: 800; letter-spacing: -.5px; }
   #compteur { display: inline-block; margin-top: 10px; font-size: 14px; background: rgba(255,255,255,.16);
@@ -76,6 +76,29 @@
   input[type=file] { display: none; }
   /* Liste des reçus d'aujourd'hui : marchand et montant. */
   #liste { margin-top: 10px; max-width: 460px; }
+  #ouvrirImpression { position: absolute; top: 18px; right: 18px; background: rgba(255,255,255,.16); border: 0; border-radius: 12px;
+    font-size: 20px; padding: 6px 10px; cursor: pointer; }
+  #impression { display: none; position: fixed; inset: 0; z-index: 50; background: #e5e7eb; color: #111827; overflow: auto; user-select: text; }
+  html.imprimer #impression { display: block; }
+  #impression .barre { position: sticky; top: 0; background: #1e3a5f; color: #fff; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 15px; }
+  #impression .barre button { font: inherit; padding: 8px 14px; border-radius: 10px; border: 0; cursor: pointer; }
+  #impression .barre input { font: inherit; }
+  #impEtat { width: 100%; font-size: 13px; opacity: .9; }
+  .feuille { width: 8.5in; height: 11in; box-sizing: border-box; padding: 0.35in; background: #fff; margin: 14px auto; display: flex; gap: 0.15in;
+    box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+  .feuille .col { flex: 1; display: flex; flex-direction: column; gap: 0.12in; min-width: 0; }
+  .feuille figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
+  .feuille img { display: block; max-width: 100%; border: 0.5pt solid #d1d5db; }
+  .feuille figcaption { font: 7.5pt Arial, sans-serif; color: #374151; margin-top: 2px; text-align: center; }
+  @media print {
+    @page { size: letter; margin: 0; }
+    html.imprimer body > *:not(#impression) { display: none !important; }
+    html.imprimer #impression { position: static; background: #fff; overflow: visible; }
+    html.imprimer #impression .barre { display: none; }
+    html.imprimer #impPages { margin: 0; padding: 0; }
+    .feuille { margin: 0; box-shadow: none; page-break-after: always; break-after: page; overflow: hidden; height: 10.98in; }
+    .feuille:last-child { page-break-after: auto; break-after: auto; }
+  }
   #dernier { display: none; gap: 10px; padding: 0 20px 22px; }
   #dernier.voir { display: flex; }
   #dernier button { flex: 1; font: inherit; font-size: 16px; font-weight: 600; padding: 14px 8px; border-radius: 16px; border: 0;
@@ -174,7 +197,7 @@
 </head>
 <body class="pret">
 <header>
-  <div id="bonjour">Bonjour 👋</div>
+  <div id="bonjour">Bonjour 👋</div><button id="ouvrirImpression" title="Imprimer les reçus d'un mois">🖨️</button>
   <h1>Reçus</h1>
   <div id="compteur">Aucun reçu envoyé aujourd’hui</div>
   <div id="liste"></div>
@@ -195,6 +218,18 @@
     <div id="detail">Touche le bouton</div>
   </div>
 </label>
+<div id="impression">
+  <div class="barre">
+    <b>🖨️ Imprimer les reçus</b>
+    <label>Mois <input type="month" id="impMois"></label>
+    <label><input type="checkbox" id="impBureau" checked> Bureau seulement</label>
+    <button id="impPreparer">Préparer</button>
+    <button id="impImprimer" disabled>Imprimer ou PDF</button>
+    <button id="impFermer">Fermer</button>
+    <div id="impEtat"></div>
+  </div>
+  <div id="impPages"></div>
+</div>
 <div id="dernier"><button class="fort" id="dernierPiece">📎 Ajouter une pièce</button><button id="dernierDetails">✏️ Détails</button></div>
 <div id="panneau"><div id="question"></div><div id="choix"></div></div>
 <input id="photo" type="file" accept="image/*" capture="environment">
@@ -575,6 +610,98 @@ window.addEventListener('online', viderClassements);
 setInterval(viderClassements, 60000);
 setTimeout(viderClassements, 2000);
 
+// ---------- Copie allégée (demande de F, 2026-12-09) ----------
+// Seulement le papier du reçu, redressé, ~1400 px, d'après le cadre trouvé par Vision (texte + marge généreuse).
+// L'original n'est jamais touché ; la copie va dans « <mois>/Allégés » (même nom), pour l'impression.
+function recadrer(img, cadre, cote) {
+  const c = String(cadre || '').split(',').map(Number);
+  if (c.length < 7 || !(c[2] > 0 && c[3] > 0)) return null;
+  const [x, y, w, h, a] = c, W = c[5] || img.naturalWidth, H = c[6] || img.naturalHeight;
+  const k = Math.min(1, (cote || 1400) / Math.max(w, h) / (img.naturalWidth / W)) * (img.naturalWidth / W);
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.scale(k, k); ctx.translate(-x, -y); ctx.rotate(-a);
+  ctx.drawImage(img, 0, 0, W, H);
+  return cv.toDataURL('image/jpeg', 0.82);
+}
+function image(url) { return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; }); }
+// Après la lecture : copie allégée faite sur le téléphone avec la photo qu'il a déjà (rien à retélécharger).
+function envoyerAllege(id, url, cadre) {
+  if (!cadre || !url) return;
+  image(url).then(img => {
+    const d = recadrer(img, cadre);
+    if (d) google.script.run.withSuccessHandler(() => {}).withFailureHandler(() => {}).enregistrerAllege(CLE, id, d);
+  }).catch(() => {});
+}
+
+// ---------- Impression : plusieurs reçus par page lettre (3 colonnes), seulement le papier ----------
+function ouvrirImpression() {
+  document.documentElement.classList.add('imprimer');
+  if (!$('impMois').value) { const d = new Date(); d.setDate(0); $('impMois').value = d.toISOString().slice(0, 7); }   // mois dernier
+}
+$('ouvrirImpression').onclick = ouvrirImpression;
+if (!/^fr[ée]d[ée]ric$/i.test(QUI || '')) $('ouvrirImpression').style.display = 'none';   // l'impression : F seulement
+$('impFermer').onclick = () => document.documentElement.classList.remove('imprimer');
+$('impImprimer').onclick = () => window.print();
+const appel = (fn, ...args) => new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](...args));
+$('impPreparer').onclick = async () => {
+  const mois = $('impMois').value, etat = t => $('impEtat').textContent = t;
+  $('impPages').innerHTML = ''; $('impImprimer').disabled = true;
+  try {
+    etat('Recherche des reçus de ' + mois + '…');
+    const recus = await appel('recusAImprimer', CLE, mois, !$('impBureau').checked);
+    if (!recus.length) return etat('Aucun reçu ' + ($('impBureau').checked ? 'Bureau ' : '') + 'pour ' + mois + '.');
+    const morceaux = [];
+    let n = 0;
+    for (const r of recus) {
+      for (const id of [r.id].concat(r.autres)) {
+        etat('Préparation ' + (++n) + ' (' + r.commerce + ')…');
+        try {
+          const im = await appel('imageRecu', CLE, id);
+          let url = im.url;
+          if (!im.allege) {                       // ancien reçu : cadre (Vision) puis copie allégée enregistrée
+            const cadre = im.cadre || await appel('cadreRecu', CLE, id);
+            const d = cadre && recadrer(await image(im.url), cadre);
+            if (d) { url = d; appel('enregistrerAllege', CLE, id, d).catch(() => {}); }
+          }
+          const img = await image(url);
+          morceaux.push({ img: img, url: url, legende: [r.date, r.commerce, typeof r.total === 'number' ? r.total.toFixed(2).replace('.', ',') + ' $' : r.total,
+                                                         id === r.id ? '' : 'pièce ' + ([r.id].concat(r.autres).indexOf(id) + 1)].filter(Boolean).join(' · ') });
+        } catch (e) { morceaux.push({ erreur: true, legende: r.commerce + ' : image introuvable' }); }
+      }
+    }
+    mettreEnPage(morceaux);
+    etat(recus.length + ' reçus, ' + morceaux.length + ' photos, ' + $('impPages').children.length + ' pages. Vérifie, puis « Imprimer ou PDF ».');
+    $('impImprimer').disabled = false;
+  } catch (e) { etat('⚠️ ' + (e && e.message || e)); }
+};
+// 3 colonnes par page ; chaque reçu prend la largeur d'une colonne (un très long reçu est réduit à la hauteur de la page).
+function mettreEnPage(morceaux) {
+  // 3 colonnes par feuille lettre ; chaque reçu va dans la première colonne de la feuille où il entre (moins de papier).
+  const PX = 96, largeur = (8.5 - 0.7 - 0.3) / 3 * PX, hauteur = (11 - 0.7) * PX, legende = 16, ecart = 0.12 * PX;
+  let page = null, cols = [];
+  const nouvelleColonne = () => {
+    if (!page || cols.length === 3) { page = document.createElement('div'); page.className = 'feuille'; $('impPages').appendChild(page); cols = []; }
+    const c = { el: document.createElement('div'), reste: hauteur }; c.el.className = 'col'; page.appendChild(c.el); cols.push(c); return c;
+  };
+  morceaux.forEach(m => {
+    let w = largeur, h = m.img ? largeur * m.img.naturalHeight / m.img.naturalWidth : 40;
+    if (h + legende > hauteur) { w = w * (hauteur - legende) / h; h = hauteur - legende; }
+    let col = cols.find(c => h + legende <= c.reste);
+    if (!col) {   // sinon, réduire jusqu'à 15 % pour entrer dans une colonne commencée (moins de feuilles)
+      col = cols.find(c => (c.reste - legende) / h >= 0.85);
+      if (col) { const k = (c => (c.reste - legende) / h)(col); w *= k; h *= k; } else col = nouvelleColonne();
+    }
+    const f = document.createElement('figure');
+    f.innerHTML = (m.img ? '<img alt="" style="width:' + w.toFixed(1) + 'px" src="' + m.url + '">' : '') + '<figcaption>' + echap(m.legende) + '</figcaption>';
+    col.el.appendChild(f); col.reste -= h + legende + ecart;
+  });
+  while (page && cols.length < 3) nouvelleColonne();   // garde la largeur des colonnes sur la dernière feuille
+  return document.querySelectorAll('#impPages .feuille').length;
+}
+
 // ---------- Photo ----------
 $('photo').addEventListener('change', async ev => {
   const f = ev.target.files && ev.target.files[0];
@@ -619,6 +746,7 @@ $('photo').addEventListener('change', async ev => {
             }
             ref.km = a.km || '';
             ref.lu = { marchand: a.marchand || '', montant: a.montant || '', date: a.date || '' };
+            envoyerAllege(r.id, urlPhoto, a.cadre);
             rafraichirListe();
             if (a.marchand || a.montant) $('texte').textContent = [a.marchand, a.montant].filter(Boolean).join(' · ');
             $('detail').textContent = consigne ? '📝 Consigne : ' + consigne : '';
@@ -665,7 +793,7 @@ async function envoyerPiece(f, ref) {
           if (navigator.vibrate) navigator.vibrate(150);
           resume();
         };
-        google.script.run.withSuccessHandler(a => fin(a && a.ajoutee)).withFailureHandler(() => fin(0)).analyserRecu(CLE, r.id);
+        google.script.run.withSuccessHandler(a => { envoyerAllege(r.id, urlPhoto, a && a.cadre); fin(a && a.ajoutee); }).withFailureHandler(() => fin(0)).analyserRecu(CLE, r.id);
       })
       .withFailureHandler(err => { cacherPanneau(); etat('⚠️', 'Échec de l’envoi de la pièce. Touche pour réessayer.', String(err && err.message || err)); })
       .envoyerRecu(CLE, QUI, dataUrl, jeton, ref.id);
@@ -882,6 +1010,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=23"></script>
+<script src="camera.js?v=24"></script>
 </body>
 </html>
