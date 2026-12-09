@@ -520,11 +520,19 @@ function resume() {
   $('dernierPiece').onclick = () => { cacherDernier(); ajouterPiece(ref); };
   $('dernierDetails').onclick = () => { clearTimeout(finDernier); courant = ref; resumeDetaille(); };
   finDernier = setTimeout(cacherDernier, 180000);
+  // Demande de F (2026-12-09) : retour seul à l'accueil après 5 s (8 s pour un reçu de santé) ;
+  // « 📎 Ajouter une pièce » et « ✏️ Détails » restent en bas pendant les 3 minutes.
+  clearTimeout(retourAccueil); retourAccueil = setTimeout(accueilPret, c.sante ? 8000 : 5000);
   if (navigator.vibrate) navigator.vibrate(60);
+}
+let retourAccueil = null;
+function accueilPret() {
+  clearTimeout(retourAccueil);
+  if (document.body.className === 'ok') { document.body.className = 'pret'; $('texte').textContent = 'Photographier un reçu'; $('detail').textContent = 'Touche le bouton'; }
 }
 function cacherDernier() {
   clearTimeout(finDernier); $('dernier').classList.remove('voir');
-  if (document.body.className === 'ok') { document.body.className = 'pret'; $('texte').textContent = 'Photographier un reçu'; $('detail').textContent = 'Touche le bouton'; }
+  accueilPret();
 }
 function resumeDetaille() {
   const ref = courant; if (!ref) return;
@@ -1102,6 +1110,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=26"></script>
+<script src="camera.js?v=27"></script>
 </body>
 </html>
