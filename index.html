@@ -80,6 +80,28 @@
   #liste { margin-top: 10px; max-width: 460px; }
   #ouvrirImpression { position: absolute; top: 18px; right: 18px; background: rgba(255,255,255,.16); border: 0; border-radius: 12px;
     font-size: 20px; padding: 6px 10px; cursor: pointer; }
+  #ouvrirAmazon { position: absolute; top: 18px; right: 70px; background: rgba(255,255,255,.16); border: 0; border-radius: 12px;
+    font-size: 20px; padding: 6px 10px; cursor: pointer; }
+  #amazon { display: none; position: fixed; inset: 0; z-index: 50; background: #f3f4f6; color: #111827; overflow: auto; user-select: text;
+    padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  html.amazon #amazon { display: block; }
+  #amazon .barre { position: sticky; top: 0; z-index: 2; background: #232f3e; color: #fff; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 14px; }
+  #amazon .barre button, #amazon .barre select { font: inherit; padding: 5px 8px; border-radius: 10px; border: 0; }
+  #amzCarte { background: #fff; margin: 12px; border-radius: 18px; padding: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+  #amzCarte .tete { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  #amzCarte .total { font-size: 26px; font-weight: 800; white-space: nowrap; }
+  #amzCarte .date { font-size: 18px; font-weight: 700; }
+  #amzCarte .petit { color: #6b7280; font-size: 14px; margin-top: 4px; }
+  #amzCarte ul { margin: 10px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.3; }
+  #amzCarte li { margin-bottom: 6px; }
+  #amzCarte .deja { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-weight: 700; }
+  #amzPdf { margin: 0 12px; }
+  #amzPdf canvas { width: 100%; height: auto; background: #fff; border-radius: 10px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+  #amzBoutons { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: #fff; box-shadow: 0 -8px 24px rgba(0,0,0,.12);
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #amzBoutons button { font: inherit; font-size: 20px; font-weight: 800; padding: 15px 8px; border-radius: 16px; border: 0; color: #fff; }
+  #amzBureau { background: #1d4ed8; } #amzMaison { background: #15803d; }
+  #amzBoutons .petit { font-size: 14px; font-weight: 600; padding: 8px; background: #e5e7eb; color: #111827; }
   #impression { display: none; position: fixed; inset: 0; z-index: 50; background: #e5e7eb; color: #111827; overflow: auto; user-select: text; }
   html.imprimer #impression { display: block; }
   #impression .barre { position: sticky; top: 0; background: #1e3a5f; color: #fff; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 15px; }
@@ -199,7 +221,7 @@
 </head>
 <body class="pret">
 <header>
-  <div id="bonjour">Bonjour 👋</div><button id="ouvrirImpression" title="Imprimer les reçus d'un mois">🖨️</button>
+  <div id="bonjour">Bonjour 👋</div><button id="ouvrirImpression" title="Imprimer les reçus d'un mois">🖨️</button><button id="ouvrirAmazon" title="Trier les commandes Amazon">📦</button>
   <h1>Reçus</h1>
   <div id="compteur">Aucun reçu envoyé aujourd’hui</div>
   <div id="liste"></div>
@@ -231,6 +253,21 @@
     <div id="impEtat"></div>
   </div>
   <div id="impPages"></div>
+</div>
+<div id="amazon">
+  <div class="barre">
+    <b>📦 Amazon</b>
+    <select id="amzFiltre"><option value="a">À classer</option><option value="t">Toutes</option></select>
+    <select id="amzAn"></select>
+    <span id="amzEtat"></span>
+    <button id="amzFermer" style="margin-left:auto">Fermer</button>
+  </div>
+  <div id="amzCarte">Chargement…</div>
+  <div id="amzPdf"></div>
+  <div id="amzBoutons">
+    <button id="amzBureau">🏢 Bureau</button><button id="amzMaison">🏠 Maison</button>
+    <button class="petit" id="amzRetour">↩️ Précédente</button><button class="petit" id="amzPasser">Plus tard ⏭️</button>
+  </div>
 </div>
 <div id="dernier"><button class="fort" id="dernierPiece">📎 Ajouter une pièce</button><button id="dernierDetails">✏️ Détails</button></div>
 <div id="panneau"><div id="question"></div><div id="choix"></div></div>
@@ -731,6 +768,117 @@ if (!/^fr[ée]d[ée]ric$/i.test(QUI || '')) $('ouvrirImpression').style.display 
 $('impFermer').onclick = () => document.documentElement.classList.remove('imprimer');
 $('impImprimer').onclick = () => window.print();
 const appel = (fn, ...args) => new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](...args));
+// ---------- 📦 Tri des commandes Amazon (demande de F, 2026-12-11) ----------
+// Une commande à la fois : résumé + facture PDF (bonne page) ; F touche Bureau ou Maison, la suivante arrive.
+// L'écriture dans la feuille se fait en arrière-plan (file, réessai) : on n'attend pas.
+const AMZ = { liste: [], i: 0, faits: [], pdf: {}, file: [], col: '' };
+function amzVisibles() {
+  const an = $('amzAn').value, tous = $('amzFiltre').value === 't';
+  return AMZ.liste.filter(c => (!an || c.date.slice(0, 4) === an) && (tous || !c.choix || c.passe === false));
+}
+async function ouvrirAmazon() {
+  document.documentElement.classList.add('amazon');
+  $('amzCarte').textContent = 'Chargement des commandes…'; $('amzPdf').innerHTML = '';
+  try {
+    const r = await appel('amazonCommandes', CLE);
+    AMZ.liste = r.commandes.sort((a, b) => b.date.localeCompare(a.date)); AMZ.i = 0; AMZ.faits = [];
+    const ans = [...new Set(AMZ.liste.map(c => c.date.slice(0, 4)))].sort().reverse();
+    $('amzAn').innerHTML = '<option value="">Toutes les années</option>' + ans.map(a => '<option>' + a + '</option>').join('');
+    amzMontrer();
+  } catch (e) { $('amzCarte').textContent = '⚠️ ' + (e && e.message || e); }
+}
+function amzEchapper(t) { return String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+function amzMontrer() {
+  const v = amzVisibles(), reste = AMZ.liste.filter(c => !c.choix).length;
+  $('amzEtat').textContent = reste + ' à classer sur ' + AMZ.liste.length + (AMZ.file.length ? ' · ⏳ ' + AMZ.file.length : '');
+  $('amzPdf').innerHTML = '';
+  const c = v[AMZ.i];
+  if (!c) { $('amzCarte').innerHTML = v.length ? '✅ Fin de la liste.' : '🎉 Tout est classé' + ($('amzAn').value ? ' pour ' + $('amzAn').value : '') + '.'; return; }
+  const articles = c.articles.split(' | ').filter(Boolean);
+  const rembourse = c.rembourse && c.rembourse !== '0' ? ' · remboursé ' + c.rembourse + ' (net ' + c.net + ')' : '';
+  const date = new Date(c.date + 'T12:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
+  $('amzCarte').innerHTML = '<div class="tete"><div class="date">' + amzEchapper(date) + '</div><div class="total">' + amzEchapper(c.total) + ' ' + (c.devise === 'CAD' ? '$' : amzEchapper(c.devise)) + '</div></div>'
+    + '<div class="petit">' + amzEchapper([c.site, 'commande ' + c.commande, c.carte, c.taxes ? 'taxes ' + c.taxes : ''].filter(Boolean).join(' · ') + rembourse) + '</div>'
+    + '<ul>' + articles.map(a => '<li>' + amzEchapper(a) + '</li>').join('') + '</ul>'
+    + '<div class="petit">Suggestion : ' + amzEchapper(c.poste || '—') + (c.notes ? ' · ' + amzEchapper(c.notes) : '') + '</div>'
+    + (c.choix ? '<div class="deja">Déjà classée : ' + (c.choix === 'Perso' ? 'Maison' : amzEchapper(c.choix)) + '</div>' : '')
+    + '<div class="petit">' + (v.length - AMZ.i - 1) + ' autre(s) après celle-ci</div>';
+  amzFacture(c);
+}
+// « 2025-05_Amazon_factures.pdf p.13 ; 2025-05_Amazon_factures.pdf p.15 (note de crédit) » → pages à afficher.
+async function amzFacture(c) {
+  const pages = [...String(c.facture).matchAll(/(\d{4}-\d\d_Amazon_factures\.pdf)\s*p\.?\s*(\d+)/g)].map(m => ({ nom: m[1], page: +m[2] }));
+  if (!pages.length) { $('amzPdf').innerHTML = '<div class="petit" style="padding:0 6px">Pas de facture PDF pour cette commande.</div>'; return; }
+  const ref = c;
+  try {
+    const lib = await chargerPdfJs();
+    for (const p of pages) {
+      if (!AMZ.pdf[p.nom]) AMZ.pdf[p.nom] = appel('amazonFacture', CLE, p.nom).then(b64 => lib.getDocument({ data: Uint8Array.from(atob(b64), x => x.charCodeAt(0)) }).promise);
+      const doc = await AMZ.pdf[p.nom];
+      // Une facture peut faire 2 pages : on montre la page indiquée et la suivante si elle porte la même commande.
+      for (const n of [p.page, p.page + 1]) {
+        if (n > doc.numPages) break;
+        const pg = await doc.getPage(n);
+        if (n > p.page) { const t = (await pg.getTextContent()).items.map(x => x.str).join(' '); if (t.indexOf(ref.commande) < 0 || /Page 1 (of|de)/.test(t)) break; }
+        if (amzVisibles()[AMZ.i] !== ref) return;   // F est déjà passé à la suivante
+        const vp = pg.getViewport({ scale: 1.6 }), cv = document.createElement('canvas');
+        cv.width = vp.width; cv.height = vp.height;
+        await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+        if (amzVisibles()[AMZ.i] !== ref) return;
+        $('amzPdf').appendChild(cv);
+      }
+    }
+  } catch (e) { if (amzVisibles()[AMZ.i] === ref) $('amzPdf').innerHTML = '<div class="petit" style="padding:0 6px">⚠️ Facture non affichée : ' + amzEchapper(e && e.message || e) + '</div>'; }
+}
+let pdfJs = null;
+function chargerPdfJs() {
+  if (pdfJs) return pdfJs;
+  return pdfJs = new Promise((ok, ko) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(window.pdfjsLib); };
+    s.onerror = () => { pdfJs = null; ko(new Error('lecteur PDF non chargé (réseau)')); };
+    document.head.appendChild(s);
+  });
+}
+function amzClasser(choix) {
+  const v = amzVisibles(), c = v[AMZ.i];
+  if (!c) return;
+  AMZ.faits.push({ c: c, avant: c.choix, index: AMZ.i });
+  c.choix = choix; c.passe = false;   // reste visible dans la liste filtrée jusqu'au prochain rechargement du filtre
+  AMZ.file.push({ c: c, choix: choix }); amzEnvoyer();
+  AMZ.i++;
+  if (navigator.vibrate) navigator.vibrate(30);
+  amzMontrer();
+}
+let amzEnCours = false;
+async function amzEnvoyer() {
+  if (amzEnCours) return; amzEnCours = true;
+  while (AMZ.file.length) {
+    const t = AMZ.file[0];
+    try { await appel('amazonClasser', CLE, t.c.ligne, t.c.commande, t.choix); AMZ.file.shift(); }
+    catch (e) {
+      if (/Clé invalide|Choix invalide|Ligne invalide|a changé/.test(String(e && e.message || e))) { AMZ.file.shift(); alerteAmz('⚠️ ' + (e.message || e)); }
+      else { await new Promise(z => setTimeout(z, 5000)); }
+    }
+    $('amzEtat').textContent = AMZ.liste.filter(c => !c.choix).length + ' à classer sur ' + AMZ.liste.length + (AMZ.file.length ? ' · ⏳ ' + AMZ.file.length : '');
+  }
+  amzEnCours = false;
+}
+function alerteAmz(t) { $('amzEtat').textContent = t; }
+$('amzBureau').onclick = () => amzClasser('Bureau');
+$('amzMaison').onclick = () => amzClasser('Perso');
+$('amzPasser').onclick = () => { AMZ.i++; amzMontrer(); };
+$('amzRetour').onclick = () => {
+  const f = AMZ.faits.pop();
+  if (f) { f.c.choix = f.avant; AMZ.file.push({ c: f.c, choix: f.avant || '' }); amzEnvoyer(); AMZ.i = Math.max(0, amzVisibles().indexOf(f.c)); }
+  else AMZ.i = Math.max(0, AMZ.i - 1);
+  amzMontrer();
+};
+$('amzFiltre').onchange = $('amzAn').onchange = () => { AMZ.liste.forEach(c => delete c.passe); AMZ.i = 0; amzMontrer(); };
+$('amzFermer').onclick = () => document.documentElement.classList.remove('amazon');
+$('ouvrirAmazon').onclick = ouvrirAmazon;
+if (!/^fr[ée]d[ée]ric$/i.test(QUI || '')) $('ouvrirAmazon').style.display = 'none';   // F seulement
 $('impPreparer').onclick = async () => {
   const mois = $('impMois').value, etat = t => $('impEtat').textContent = t;
   $('impPages').innerHTML = ''; $('impImprimer').disabled = true;
@@ -1110,6 +1258,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=28"></script>
+<script src="camera.js?v=29"></script>
 </body>
 </html>
