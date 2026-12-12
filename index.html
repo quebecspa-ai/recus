@@ -133,7 +133,8 @@
   body.envoi #dernier, html.lecture #dernier { display: none; }
   /* Liste du jour en couleurs (idée 16, aperçu approuvé par F le 2026-12-12) : pastille du poste, poste et détail sous le commerce. */
   #liste:not(:empty) { background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.16); border-radius: 18px; overflow: hidden; }
-  #liste .ligne { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  #liste .ligne { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #liste .ligne:active { background: rgba(255,255,255,.12); }
   #liste .ligne + .ligne { border-top: 1px solid rgba(255,255,255,.12); }
   #liste .pastille { width: 38px; height: 38px; border-radius: 11px; flex: none; display: flex; align-items: center; justify-content: center;
                      font-size: 20px; background: rgba(255,255,255,.18); }
@@ -409,6 +410,24 @@ function posteDeLigne(ligne) {   // « Automobiles > Essences / Volvo XC90 / Bur
   const p = P(parts[0].replace(/^[^>]*> /, '').trim());
   return p ? { p: p, details: parts.slice(1).map(x => x.replace(/^Perso-.*/, 'Perso')).join(' · ') } : null;
 }
+// Toucher un reçu de la liste du jour (demande de F, 2026-12-12) : sa photo et ce qui est inscrit,
+// avec les mêmes boutons qu'après la photo (📎 pièce, 🔄 reclasser, ✏️ total, 📝 consigne).
+const IMAGES_JOUR = {};
+function ouvrirDuJour(r, info) {
+  if (document.body.className === 'envoi' || document.documentElement.classList.contains('lecture')) return;   // un envoi est en cours
+  const ref = { id: r.id, km: '', url: IMAGES_JOUR[r.id] || '', depuisListe: true, repartirVu: true,
+                lu: { marchand: r.marchand || '', montant: r.montant || '', date: '' },
+                classe: info ? { poste: titre(info.p), details: info.details || '' } : null };
+  courant = ref;
+  const montrer = () => { if (courant === ref) resumeDetaille(); };
+  if (ref.url) return montrer();
+  panneau('🧾 ' + (r.marchand || 'Reçu') + (r.montant ? ' · ' + r.montant : ''), []);
+  $('choix').innerHTML = '<div class="etape">Chargement de la photo…</div>';
+  google.script.run
+    .withSuccessHandler(im => { ref.url = IMAGES_JOUR[r.id] = (im && im.url) || ''; montrer(); })
+    .withFailureHandler(() => montrer())
+    .imageRecu(CLE, r.id);
+}
 function rafraichirListe() {
   google.script.run.withSuccessHandler(l => {
     const L = $('liste'); L.innerHTML = '';
@@ -423,6 +442,7 @@ function rafraichirListe() {
         + '<span class="txt"><div class="m">' + (r.doublon ? (/^même dépense/.test(r.doublon) ? '📎 ' : '⚠️ ') : '') + (r.retour ? '↩️ ' : '')
         + (r.courriel ? (/^envoyé/.test(r.courriel) ? '📧 ' : '⏳📧 ') : '') + echap(r.marchand || 'Reçu') + '</div>'
         + '<div class="s">' + echap(sous) + '</div></span><span class="mt">' + echap(r.montant || '') + '</span>';
+      d.onclick = () => ouvrirDuJour(r, info);
       L.appendChild(d);
     });
     if (l.length > 5) L.insertAdjacentHTML('beforeend', '<div class="plus">+ ' + (l.length - 5) + ' autres</div>');
@@ -661,6 +681,10 @@ function menuConsigne(avant) {
 let minuterie = null, finDernier = null;
 function resume() {
   const ref = courant; if (!ref) return;
+  if (ref.depuisListe) {   // ouvert depuis la liste du jour : on referme simplement
+    clearTimeout(minuterie); cacherPanneau(); fond(''); courant = null;
+    document.body.className = 'pret'; $('texte').textContent = 'Photographier un reçu'; $('detail').textContent = 'Touche le bouton'; return;
+  }
   if (ref.repartir && !ref.repartirVu) { ref.repartirVu = true; return menuRepartir(ref); }
   clearTimeout(minuterie); clearTimeout(finDernier);
   cacherPanneau(); fond('');
@@ -852,6 +876,7 @@ function classer(p, v, u, aq, nom, pers) {
   ref.classe = { poste: titre(p), details: [v, u ? u.replace('-', ' ') : '', aq, nom, pers, ref.km ? ref.km + ' km' : ''].filter(Boolean).join(' / ') };
   mettreEnFile([CLE, ref.id, p.nom, v || '', ref.km || '', u || '', aq || '', nom || '', pers || ''], ref.lu && ref.lu.marchand);
   ref.classe.sante = p.nom === 'Santé';
+  if (ref.depuisListe) annonce('✅ Reclassé : ' + ref.classe.poste + (ref.classe.details ? ' / ' + ref.classe.details : ''));
   garderPosteLocal(ref.id, p.nom, [v, u ? (/^Perso/.test(u) ? 'Perso' : u) : '', aq, pers].filter(Boolean).join(' · '));
   if (ref.classe.sante) attendreSante(ref.id);
   resume();
@@ -914,7 +939,55 @@ function recadrer(img, cadre, cote) {
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.scale(k, k); ctx.translate(-x, -y); ctx.rotate(-a);
   ctx.drawImage(img, 0, 0, W, H);
+  // Demande de F (2026-12-12) : tout ce qui entoure le reçu (plancher, objets) devient très pâle, pour économiser l'encre.
+  // Rien n'est coupé de plus. Le papier est trouvé à partir du texte (zone protégée) en suivant les cases claires ;
+  // tout ce qui n'est ni papier ni zone protégée est pâli. Si le fond est clair aussi, rien n'est pâli.
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  try { palirAutour(ctx, cv.width, cv.height, w * 0.06 / 1.12 * k); } catch (e) {}   // marge la plus petite possible : la zone protégée contient tout le texte
   return cv.toDataURL('image/jpeg', 0.82);
+}
+function palirAutour(ctx, CW, CH, marge) {
+  const T = 8, gw = Math.ceil(CW / T), gh = Math.ceil(CH / T), m = Math.max(1, Math.floor(marge / T));
+  if (gw <= 2 * m + 2 || gh <= 2 * m + 2) return;
+  const im = ctx.getImageData(0, 0, CW, CH), d = im.data, lum = new Float32Array(gw * gh), sat = new Float32Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    let L = 0, S = 0, n = 0;
+    for (let y = gy * T; y < Math.min(CH, gy * T + T); y += 2) for (let x = gx * T; x < Math.min(CW, gx * T + T); x += 2) {
+      const i = (y * CW + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+      L += (r * 299 + g * 587 + b * 114) / 1000; S += Math.max(r, g, b) - Math.min(r, g, b); n++;
+    }
+    lum[gy * gw + gx] = L / n; sat[gy * gw + gx] = S / n;
+  }
+  const dedans = (gx, gy) => gx >= m && gy >= m && gx < gw - m && gy < gh - m;   // zone protégée : le texte et une bande autour
+  const ref = [];
+  for (let gy = m; gy < gh - m; gy++) for (let gx = m; gx < gw - m; gx++) ref.push(lum[gy * gw + gx]);
+  ref.sort((p, q) => p - q);
+  const papier = ref[Math.floor(ref.length * 0.75)];   // la plupart des cases du texte sont du papier
+  const clair = i => lum[i] > papier * 0.78 && sat[i] < 45;
+  const masque = new Uint8Array(gw * gh), pile = [];
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) if (dedans(gx, gy)) { masque[gy * gw + gx] = 1; pile.push(gy * gw + gx); }
+  while (pile.length) {   // on suit le papier clair à partir de la zone protégée
+    const i = pile.pop(), x = i % gw, y = (i / gw) | 0;
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+      const X = x + dx, Y = y + dy, j = Y * gw + X;
+      if (X >= 0 && Y >= 0 && X < gw && Y < gh && !masque[j] && clair(j)) { masque[j] = 1; pile.push(j); }
+    });
+  }
+  // Fond clair aussi (table blanche) : presque tout est « papier » ; on ne touche à rien.
+  const n = masque.reduce((t, v) => t + v, 0);
+  if (n > gw * gh * 0.97) return;
+  // On bouche les trous du papier (code-barres, logo) : tout ce qui est entre deux cases de papier, ligne par ligne.
+  for (let y = 0; y < gh; y++) { let a = -1, b = -1; for (let x = 0; x < gw; x++) if (masque[y * gw + x]) { if (a < 0) a = x; b = x; } for (let x = a; x >= 0 && x <= b; x++) masque[y * gw + x] = 1; }
+  for (let x = 0; x < gw; x++) { let a = -1, b = -1; for (let y = 0; y < gh; y++) if (masque[y * gw + x]) { if (a < 0) a = y; b = y; } for (let y = a; y >= 0 && y <= b; y++) masque[y * gw + x] = 1; }
+  const garde = masque.slice();   // une case de plus autour du papier, pour ne jamais pâlir son bord
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (masque[y * gw + x])
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < gw && Y < gh) garde[Y * gw + X] = 1; }
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+    if (garde[((y / T) | 0) * gw + ((x / T) | 0)]) continue;
+    const i = (y * CW + x) * 4;
+    d[i] = d[i] + (255 - d[i]) * 0.82; d[i + 1] = d[i + 1] + (255 - d[i + 1]) * 0.82; d[i + 2] = d[i + 2] + (255 - d[i + 2]) * 0.82;
+  }
+  ctx.putImageData(im, 0, 0);
 }
 function image(url) { return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; }); }
 // Après la lecture : copie allégée faite sur le téléphone avec la photo qu'il a déjà (rien à retélécharger).
@@ -1467,6 +1540,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=32"></script>
+<script src="camera.js?v=33"></script>
 </body>
 </html>
