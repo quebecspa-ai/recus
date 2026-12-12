@@ -199,6 +199,14 @@
   html.vignette #choix.grille3 { max-height: 66vh; }
   html.compact #compteur.jour { display: none; }
   html.vignette body.grille h1 { font-size: 30px; }
+  /* Costco (2026-12-12) : articles à toucher pour le bureau ou l'auto. */
+  #choix .arts { grid-column: 1 / -1; max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; -webkit-overflow-scrolling: touch; }
+  #choix .arts button { display: flex; align-items: center; gap: 10px; text-align: left; font-size: 15px; font-weight: 600; padding: 11px 12px; border-radius: 12px; }
+  #choix .arts button .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #choix .arts button .p { white-space: nowrap; color: #374151; font-weight: 700; }
+  #choix .arts button.B { background: #dbeafe; color: #1e3a8a; box-shadow: inset 0 0 0 2px #3b82f6; }
+  #choix .arts button.A { background: #fef3c7; color: #78350f; box-shadow: inset 0 0 0 2px #f59e0b; }
+  #choix .arts button:active { transform: scale(.98); }
   #chrono { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.85); color: #fff; overflow: auto; padding: 18px;
             font: 13px/1.45 ui-monospace, monospace; user-select: text; white-space: pre-wrap; }
   #choix button.moi { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--fond, #1e3a5f); }
@@ -617,7 +625,7 @@ function menuConsigne(avant) {
     + '« tout est perso sauf les piles », « le lait est perso, le reste pour le bureau ».</div>'
     + '<div class="dictee large"><input id="consigne" type="text" autocomplete="off" enterkeyhint="done" placeholder="Ex. : l’encre et le papier pour le bureau">'
     + '<button id="micro" class="micro" aria-label="Dicter">🎤</button></div><div id="aideMicro" class="aide large"></div>';
-  $('consigne').value = ref.consigne || avant || '';
+  $('consigne').value = (/^#/.test(ref.consigne || '') ? '' : ref.consigne) || avant || '';
   const ok = () => {
     const texte = $('consigne').value.trim();
     if (!texte) return;
@@ -653,6 +661,7 @@ function menuConsigne(avant) {
 let minuterie = null, finDernier = null;
 function resume() {
   const ref = courant; if (!ref) return;
+  if (ref.repartir && !ref.repartirVu) { ref.repartirVu = true; return menuRepartir(ref); }
   clearTimeout(minuterie); clearTimeout(finDernier);
   cacherPanneau(); fond('');
   const lu = ref.lu || {}, c = ref.classe || {};
@@ -700,6 +709,57 @@ function resumeDetaille() {
     + '<div class="minuterie"><div></div></div>');
   minuterie = setTimeout(() => { if (courant === ref) resume(); }, 30000);
   $('panneau').onpointerdown = () => { clearTimeout(minuterie); const m = ch.querySelector('.minuterie'); if (m) m.classList.add('arret'); };
+}
+// Costco et magasins mixtes (demande de F, 2026-12-12) : « Y en a-t-il pour le bureau ? »
+// Chaque article : 🏠 perso → 🏢 bureau → 🚗 entretien auto (on touche pour changer). L'app pré-coche le papier, l'encre
+// et les fournitures (bureau) et le lave-glace (auto) ; nourriture et vêtements restent perso. On peut aussi dicter.
+function menuRepartir(ref) {
+  const arts = (ref.repartir && ref.repartir.articles) || [];
+  const codes = arts.map(a => a.s || '');
+  const argent = n => n.toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+  const pre = codes.filter(x => x).length;
+  panneau('🛒 ' + ((ref.lu && ref.lu.marchand) || 'Ce reçu') + ' : y en a-t-il pour le bureau?', []);
+  const c = $('choix');
+  c.innerHTML = '<div class="aide large" style="margin:-6px 4px 8px">' + (pre
+    ? 'J’ai pré-classé ' + pre + (pre > 1 ? ' articles' : ' article') + ' (🏢 bureau, 🚗 auto). Touche un article pour changer.'
+    : 'Touche chaque article pour le bureau 🏢 (2e touche : auto 🚗, 3e : perso 🏠).') + '</div><div class="arts"></div>';
+  const liste = c.querySelector('.arts'), ICONES = { '': '🏠', B: '🏢', A: '🚗' }, SUIVANT = { '': 'B', B: 'A', A: '' };
+  const ok = document.createElement('button'); ok.className = 'fort large';
+  const maj = () => {
+    const t = l => arts.reduce((s, a, i) => s + (codes[i] === l ? a.prix : 0), 0);
+    const b = t('B'), au = t('A');
+    ok.textContent = b || au ? '✅ Enregistrer' + (b ? ' · bureau ' + argent(b) : '') + (au ? ' · auto ' + argent(au) : '') : '✅ Tout est perso';
+  };
+  arts.forEach((a, i) => {
+    const el = document.createElement('button');
+    const dessin = () => { el.className = codes[i]; el.innerHTML = '<span>' + ICONES[codes[i]] + '</span><span class="n">' + echap(a.nom) + '</span><span class="p">' + argent(a.prix) + '</span>'; };
+    dessin();
+    el.onclick = () => { choisi = true; codes[i] = SUIVANT[codes[i]]; dessin(); maj(); if (navigator.vibrate) navigator.vibrate(20); };
+    liste.appendChild(el);
+  });
+  maj();
+  ok.onclick = () => {
+    choisi = true;
+    if (!codes.some(x => x) && !pre) { ref.repartir = null; return resume(); }   // rien à changer
+    panneau('Enregistrement…', []);
+    const envoyer = essai => google.script.run
+      .withSuccessHandler(r => {
+        if (courant !== ref) return;
+        const msg = [r && r.n ? '🏢 Bureau : ' + r.n + (r.n > 1 ? ' articles, ' : ' article, ') + argent(r.montant * 1.14975) + ' taxes comprises' : '',
+                     r && r.nAuto ? '🚗 Entretien auto : ' + r.nAuto + (r.nAuto > 1 ? ' articles, ' : ' article, ') + argent(r.montantAuto * 1.14975) : '']
+                    .filter(Boolean).join(' · ') || '🏠 Tout est perso';
+        ref.classe = Object.assign({}, ref.classe, { details: [ref.classe && ref.classe.details, msg].filter(Boolean).join(' / ') });
+        panneau(msg, []); setTimeout(() => { if (courant === ref) resume(); }, 2500);
+      })
+      .withFailureHandler(() => { if (essai < 2) setTimeout(() => envoyer(essai + 1), 4000); else if (courant === ref) { panneau('⚠️ Répartition non enregistrée. Réessaie.', []); setTimeout(() => menuRepartir(ref), 1500); } })
+      .repartirRecu(CLE, ref.id, codes);
+    envoyer(0);
+  };
+  c.appendChild(ok);
+  [{ texte: '🎤 Dicter plutôt', action: () => menuConsigne() }, { texte: 'Plus tard', action: () => resume() }].forEach(b => {
+    const el = document.createElement('button'); el.className = 'discret'; el.textContent = b.texte;
+    el.onclick = () => { choisi = true; b.action(); }; c.appendChild(el);
+  });
 }
 // Bouton 📎 (demande de F, 2026-12-08) : 2e, 3e… pièce justificative de la même facture.
 // La prochaine photo (dans les 3 minutes) va sur la même ligne du tableur (Photo 2 à 10) au lieu d'une nouvelle ligne.
@@ -1102,6 +1162,7 @@ $('photo').addEventListener('change', async ev => {
             }
             ref.km = a.km || '';
             ref.lu = { marchand: a.marchand || '', montant: a.montant || '', date: a.date || '' };
+            ref.repartir = a.repartir || null;      // Costco : « y en a-t-il pour le bureau ? » après le classement
             envoyerAllege(r.id, urlPhoto, a.cadre);
             rafraichirListe();
             // Idée 9 : le serveur a répondu dès la lecture ; le tableur et la recherche Google se font maintenant, en arrière-plan.
@@ -1406,6 +1467,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=31"></script>
+<script src="camera.js?v=32"></script>
 </body>
 </html>
