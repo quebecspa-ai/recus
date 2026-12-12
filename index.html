@@ -77,15 +77,17 @@
   #choix button.discret { background: none; box-shadow: none; color: #6b7280; font-weight: 500; text-align: center; }
   input[type=file] { display: none; }
   /* Liste des reçus d'aujourd'hui : marchand et montant. */
-  #liste { margin-top: 10px; max-width: 460px; }
-  #ouvrirImpression { position: absolute; top: 18px; right: 18px; background: rgba(255,255,255,.16); border: 0; border-radius: 12px;
-    font-size: 20px; padding: 6px 10px; cursor: pointer; }
-  #ouvrirAmazon { position: absolute; top: 18px; right: 70px; background: rgba(255,255,255,.16); border: 0; border-radius: 12px;
-    font-size: 20px; padding: 6px 10px; cursor: pointer; }
+  #liste { margin-top: 8px; max-width: 460px; }
+  /* Boutons du haut : ronds et pareils (idée 19). */
+  #ouvrirImpression, #ouvrirAmazon { position: absolute; top: 18px; right: 18px; width: 46px; height: 46px; border-radius: 50%; padding: 0;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); font-size: 21px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
+  #ouvrirAmazon { right: 74px; }
+  #ouvrirImpression:active, #ouvrirAmazon:active { transform: scale(.92); }
   #amazon { display: none; position: fixed; inset: 0; z-index: 50; background: #f3f4f6; color: #111827; overflow: auto; user-select: text;
     padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
   html.amazon #amazon { display: block; }
-  #amazon .barre { position: sticky; top: 0; z-index: 2; background: #232f3e; color: #fff; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 14px; }
+  #amazon .barre { position: sticky; top: 0; z-index: 2; background: #1e3a5f; color: #fff; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 14px; }
   #amazon .barre button, #amazon .barre select { font: inherit; padding: 5px 8px; border-radius: 10px; border: 0; }
   #amzCarte { background: #fff; margin: 12px; border-radius: 18px; padding: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
   #amzCarte .tete { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
@@ -129,12 +131,22 @@
     background: rgba(255,255,255,.18); color: #fff; }
   #dernier button.fort { background: #fff; color: #1e3a5f; }
   body.envoi #dernier, html.lecture #dernier { display: none; }
-  #liste .ligne { display: flex; justify-content: space-between; gap: 12px; font-size: 17px; font-weight: 600;
-                  background: rgba(255,255,255,.14); padding: 9px 14px; border-radius: 12px; margin-bottom: 6px; }
-  #liste .ligne > span:last-child { white-space: nowrap; flex: none; }
-  #liste .ligne .m { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #liste .ligne .h { opacity: .7; font-weight: 400; font-size: 14px; margin-right: 8px; }
-  #liste .plus { font-size: 14px; opacity: .75; padding-left: 4px; }
+  /* Liste du jour en couleurs (idée 16, aperçu approuvé par F le 2026-12-12) : pastille du poste, poste et détail sous le commerce. */
+  #liste:not(:empty) { background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.16); border-radius: 18px; overflow: hidden; }
+  #liste .ligne { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  #liste .ligne + .ligne { border-top: 1px solid rgba(255,255,255,.12); }
+  #liste .pastille { width: 38px; height: 38px; border-radius: 11px; flex: none; display: flex; align-items: center; justify-content: center;
+                     font-size: 20px; background: rgba(255,255,255,.18); }
+  #liste .txt { flex: 1; min-width: 0; }
+  #liste .m { font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #liste .s { font-size: 13.5px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+  #liste .mt { font-size: 17px; font-weight: 700; white-space: nowrap; flex: none; }
+  #liste .plus { font-size: 14px; opacity: .75; padding: 8px 14px; border-top: 1px solid rgba(255,255,255,.12); }
+  #compteur.jour { display: flex; background: none; padding: 0; border-radius: 0; align-items: baseline; justify-content: space-between;
+                   max-width: 460px; margin-top: 16px; }
+  #compteur.jour .n { font-size: 13px; letter-spacing: 1.2px; text-transform: uppercase; opacity: .75; font-weight: 600; }
+  #compteur.jour .n b { font-weight: 800; }
+  #compteur.jour .t { font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
   body.grille #liste, body.envoi #liste, html.lecture #liste { display: none; }
   html.lecture #bouton { min-height: 0; gap: 10px; padding: 6px 0; }
   html.lecture #rond { width: 104px; height: 104px; }
@@ -171,6 +183,24 @@
   #choix button.tuile .ic { font-size: 26px; }
   #choix button.tuile.choisi .ic { transform: scale(1.5); margin: 0; }
   #choix button.large3 { grid-column: span 3; }
+  /* Idée 17 (choix de F) : on garde les tuiles légères ; Essence, Restaurant et Épicerie, les plus fréquents, sont plus gros. */
+  #choix button.tuile.grand { min-height: 108px; font-size: 16px; font-weight: 700; gap: 6px; }
+  #choix button.tuile.grand .ic { font-size: 40px; }
+  /* Idée 18 : pendant le choix du poste, la photo du reçu en petit à la place du gros bouton. */
+  #vignette { display: none; align-items: center; gap: 14px; margin-top: 10px; max-width: 460px; padding: 10px;
+              background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.16); border-radius: 18px; }
+  #vignette img { width: 54px; height: 70px; object-fit: cover; border-radius: 8px; background: #f3f4f6; flex: none; }
+  #vignette .vc { font-size: 18px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #vignette .vm { font-size: 14px; opacity: .8; margin-top: 2px; }
+  #vignette > div { min-width: 0; }
+  html.vignette #vignette { display: flex; }
+  html.vignette #bouton, html.vignette #compteur, html.vignette #bonjour, html.vignette #classementsAttente, html.vignette #attente { display: none !important; }
+  html.vignette header { padding-bottom: 14px; }
+  html.vignette #choix.grille3 { max-height: 66vh; }
+  html.compact #compteur.jour { display: none; }
+  html.vignette body.grille h1 { font-size: 30px; }
+  #chrono { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.85); color: #fff; overflow: auto; padding: 18px;
+            font: 13px/1.45 ui-monospace, monospace; user-select: text; white-space: pre-wrap; }
   #choix button.moi { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--fond, #1e3a5f); }
   /* Une question est ouverte (véhicule, bureau/perso…) : tout l'accueil rapetisse pour que les choix soient visibles sans glisser (F, 2026-12-08). */
   html.compact #liste, html.compact #bonjour { display: none; }
@@ -225,6 +255,7 @@
   <h1>Reçus</h1>
   <div id="compteur">Aucun reçu envoyé aujourd’hui</div>
   <div id="liste"></div>
+  <div id="vignette"><img alt="" id="vigImg"><div><div class="vc" id="vigCommerce"></div><div class="vm" id="vigMontant"></div></div></div>
 </header>
 <div id="installer"><img src="icone-192.png" alt=""><div class="t" id="installerTexte"></div>
   <button id="installerBouton" hidden>Installer</button><button class="x" id="installerFermer" aria-label="Fermer">×</button></div>
@@ -270,6 +301,7 @@
   </div>
 </div>
 <div id="dernier"><button class="fort" id="dernierPiece">📎 Ajouter une pièce</button><button id="dernierDetails">✏️ Détails</button></div>
+<div id="chrono"></div>
 <div id="panneau"><div id="question"></div><div id="choix"></div></div>
 <input id="photo" type="file" accept="image/*" capture="environment">
 
@@ -285,7 +317,8 @@ const PERSONNES = D.personnes.split('|');
 const MOI = PERSONNES.find(n => n.toLowerCase() === (QUI || '').toLowerCase()) || '';
 const PERSO = MOI ? 'Perso-' + MOI : 'Perso';
 const RECADRER = false;     // recadrage automatique désactivé : il coupait des reçus. La photo entière est gardée.
-const COTE_MAX = 3000;      // pixels : texte lisible et net (OCR, impression)
+// Idée 11 (2026-12-12) : 2400 px suffisent à la lecture et envoient ~35 % moins d'octets ; un long reçu (Costco) garde 3000 px.
+const COTE_MAX = 2400, COTE_LONG = 3000;
 function echap(t) { return String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]); }
 // Couleur de fond selon le poste (bleu nuit tant qu'aucun n'est choisi).
 function fond(p) { document.documentElement.style.setProperty('--fond', (p && p.couleur) || '#1e3a5f'); }
@@ -312,15 +345,76 @@ function compter(n) {
 if (QUI) $('bonjour').textContent = 'Bonjour ' + QUI + ' 👋';
 compter(0);
 
+// ---------- Chronomètre caché (idée 15) ----------
+// Mesure chaque étape d'un reçu (préparation, envoi, lecture, affichage du poste). Gardé sur le téléphone (30 derniers)
+// et envoyé au serveur s'il sait le noter. Pour le voir : toucher longtemps le mot « Reçus ».
+let CHRONO = null;
+function chronoDebut() { CHRONO = { t0: Date.now(), e: [], dernier: Date.now() }; }
+function chronoEtape(nom) {
+  if (!CHRONO) return;
+  const t = Date.now(); CHRONO.e.push(nom + ' ' + ((t - CHRONO.dernier) / 1000).toFixed(1)); CHRONO.dernier = t;
+}
+function chronoFin(nom, extra) {
+  if (!CHRONO) return;
+  chronoEtape(nom);
+  const c = CHRONO; CHRONO = null;
+  const d0 = new Date(c.t0), z = n => String(n).padStart(2, '0');
+  const ligne = d0.getFullYear() + '-' + z(d0.getMonth() + 1) + '-' + z(d0.getDate()) + ' ' + z(d0.getHours()) + ':' + z(d0.getMinutes()) + ' · total ' + ((Date.now() - c.t0) / 1000).toFixed(1)
+    + ' s · ' + c.e.join(' · ') + (extra ? ' · ' + extra : '') + (navigator.connection && navigator.connection.effectiveType ? ' · réseau ' + navigator.connection.effectiveType : '');
+  try { const l = JSON.parse(localStorage.getItem('chrono') || '[]'); l.unshift(ligne); localStorage.setItem('chrono', JSON.stringify(l.slice(0, 30))); } catch (e) {}
+  google.script.run.withSuccessHandler(() => {}).withFailureHandler(() => {}).noterChrono(CLE, QUI, ligne);
+}
+(function () {
+  let t = null;
+  const h = document.querySelector('header h1');
+  h.addEventListener('pointerdown', () => { t = setTimeout(() => {
+    let l = []; try { l = JSON.parse(localStorage.getItem('chrono') || '[]'); } catch (e) {}
+    $('chrono').textContent = '⏱️ Temps des derniers reçus (touche pour fermer)\n\n' + (l.join('\n\n') || 'Aucun reçu mesuré.');
+    $('chrono').style.display = 'block';
+  }, 800); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => h.addEventListener(ev, () => clearTimeout(t)));
+  $('chrono').onclick = () => $('chrono').style.display = 'none';
+})();
+
+// ---------- Réveil du serveur (idée 12) ----------
+// Dès qu'on touche le bouton photo, un petit appel réveille le script : il est prêt quand la photo arrive.
+let dernierReveil = 0;
+function reveil() {
+  if (Date.now() - dernierReveil < 60000) return;
+  dernierReveil = Date.now();
+  google.script.run.withSuccessHandler(() => {}).withFailureHandler(() => {}).config(CLE, QUI);
+}
+$('bouton').addEventListener('pointerdown', reveil);
+
 // Liste des reçus envoyés aujourd'hui depuis ce téléphone (lue dans le Drive).
+// Idée 16 : pastille et nom du poste, détail (véhicule, bureau/perso…) sous le commerce, grand total du jour.
+// Le poste vient du serveur (ligne POSTE) ou, à défaut, du choix fait sur ce téléphone.
+function postesLocaux() { try { return JSON.parse(localStorage.getItem('postesJour') || '{}'); } catch (e) { return {}; } }
+function garderPosteLocal(id, nom, details) {
+  const m = postesLocaux(), jour = new Date().toDateString();
+  Object.keys(m).forEach(k => { if (m[k].jour !== jour) delete m[k]; });
+  m[id] = { nom: nom, details: details, jour: jour };
+  try { localStorage.setItem('postesJour', JSON.stringify(m)); } catch (e) {}
+}
+function posteDeLigne(ligne) {   // « Automobiles > Essences / Volvo XC90 / Bureau » → { p, details }
+  const parts = String(ligne || '').replace(/ \/ \d+ km$/, '').split(' / ');
+  const p = P(parts[0].replace(/^[^>]*> /, '').trim());
+  return p ? { p: p, details: parts.slice(1).map(x => x.replace(/^Perso-.*/, 'Perso')).join(' · ') } : null;
+}
 function rafraichirListe() {
   google.script.run.withSuccessHandler(l => {
     const L = $('liste'); L.innerHTML = '';
+    const locaux = postesLocaux();
     l.slice(0, 5).forEach(r => {
+      const loc = locaux[r.id];
+      const info = posteDeLigne(r.poste) || (loc && P(loc.nom) ? { p: P(loc.nom), details: loc.details } : null);
+      const p = info && info.p;
+      const sous = [r.heure, p ? p.court : '', info ? info.details : ''].filter(Boolean).join(' · ');
       const d = document.createElement('div'); d.className = 'ligne';
-      d.innerHTML = '<span class="m"><span class="h">' + echap(r.heure) + '</span>' + (r.doublon ? (/^même dépense/.test(r.doublon) ? '📎 ' : '⚠️ ') : '') + (r.retour ? '↩️ ' : '')
-        + (r.courriel ? (/^envoyé/.test(r.courriel) ? '📧 ' : '⏳📧 ') : '')
-        + echap(r.marchand || 'Reçu') + '</span><span>' + echap(r.montant || '') + '</span>';
+      d.innerHTML = '<span class="pastille"' + (p && p.couleur ? ' style="background:' + echap(p.couleur) + '"' : '') + '>' + (p ? p.icone : '🧾') + '</span>'
+        + '<span class="txt"><div class="m">' + (r.doublon ? (/^même dépense/.test(r.doublon) ? '📎 ' : '⚠️ ') : '') + (r.retour ? '↩️ ' : '')
+        + (r.courriel ? (/^envoyé/.test(r.courriel) ? '📧 ' : '⏳📧 ') : '') + echap(r.marchand || 'Reçu') + '</div>'
+        + '<div class="s">' + echap(sous) + '</div></span><span class="mt">' + echap(r.montant || '') + '</span>';
       L.appendChild(d);
     });
     if (l.length > 5) L.insertAdjacentHTML('beforeend', '<div class="plus">+ ' + (l.length - 5) + ' autres</div>');
@@ -331,8 +425,9 @@ function rafraichirListe() {
     }, 0);
     suivreSante(l);
     const argent = total.toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
-    $('compteur').textContent = l.length ? (l.length + (l.length > 1 ? ' reçus envoyés' : ' reçu envoyé') + ' aujourd’hui · ' + argent)
-                                         : 'Aucun reçu envoyé aujourd’hui';
+    const c = $('compteur');
+    if (l.length) { c.className = 'jour'; c.innerHTML = '<span class="n">Aujourd’hui · <b>' + l.length + '</b> ' + (l.length > 1 ? 'reçus' : 'reçu') + '</span><span class="t">' + argent + '</span>'; }
+    else { c.className = ''; c.textContent = 'Aucun reçu envoyé aujourd’hui'; }
   }).recusDuJour(CLE, QUI);
 }
 rafraichirListe();
@@ -367,6 +462,7 @@ function panneau(question, boutons, style) {
   const c = $('choix'); c.innerHTML = ''; c.className = style || '';
   document.body.classList.toggle('grille', style === 'grille3');
   document.documentElement.classList.add('compact');
+  montrerVignette(style === 'grille3');
   boutons.forEach(b => {
     const el = document.createElement('button');
     if (b.html) el.innerHTML = b.html; else el.textContent = b.texte;
@@ -384,7 +480,18 @@ function panneau(question, boutons, style) {
   });
   $('panneau').style.display = 'block';
 }
-function cacherPanneau() { $('panneau').style.display = 'none'; document.documentElement.classList.remove('lecture', 'compact'); }
+function cacherPanneau() { $('panneau').style.display = 'none'; document.documentElement.classList.remove('lecture', 'compact', 'vignette'); }
+// Idée 18 : pendant le choix du poste, la photo du reçu en petit avec le commerce et le montant.
+function montrerVignette(oui) {
+  const ref = courant, lu = (ref && ref.lu) || {};
+  oui = oui && ref && ref.url;
+  document.documentElement.classList.toggle('vignette', !!oui);
+  if (!oui) return;
+  if ($('vigImg').getAttribute('src') !== ref.url) $('vigImg').src = ref.url;
+  $('vigCommerce').textContent = lu.marchand || 'Reçu';
+  const date = lu.date ? new Date(lu.date + 'T12:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  $('vigMontant').textContent = [lu.montant, date].filter(Boolean).join(' · ') || 'Montant non lu';
+}
 
 // Grille des postes. « Automobiles » ouvre ses 6 sous-choix.
 function menuTypes(t) {
@@ -395,7 +502,7 @@ function menuTypes(t) {
   const reste = POSTES.filter(p => !p.auto && !p.maison && !p.sante && !p.cache && !premiers.includes(p) && !apres.includes(p));
   const t1 = p => ({ html: tuile(p.icone, p.court), classe: 'tuile', action: () => choisirPoste(p) });
   panneau(t || 'Quel poste? (facultatif)',
-    premiers.map(t1).concat([{ html: tuile('🩺', 'Santé et soins'), classe: 'tuile', action: () => menuSante() }])
+    premiers.map(p => Object.assign(t1(p), { classe: 'tuile grand' })).concat([{ html: tuile('🩺', 'Santé et soins'), classe: 'tuile', action: () => menuSante() }])
     .concat(apres.map(t1))
     .concat([{ html: tuile('🚗', 'Automobiles'), classe: 'tuile', action: () => menuAuto() },
                              { html: tuile('🏠', 'Maison'), classe: 'tuile', action: () => menuMaison() }])
@@ -685,6 +792,7 @@ function classer(p, v, u, aq, nom, pers) {
   ref.classe = { poste: titre(p), details: [v, u ? u.replace('-', ' ') : '', aq, nom, pers, ref.km ? ref.km + ' km' : ''].filter(Boolean).join(' / ') };
   mettreEnFile([CLE, ref.id, p.nom, v || '', ref.km || '', u || '', aq || '', nom || '', pers || ''], ref.lu && ref.lu.marchand);
   ref.classe.sante = p.nom === 'Santé';
+  garderPosteLocal(ref.id, p.nom, [v, u ? (/^Perso/.test(u) ? 'Perso' : u) : '', aq, pers].filter(Boolean).join(' · '));
   if (ref.classe.sante) attendreSante(ref.id);
   resume();
   if (ref.classe.sante) setTimeout(rafraichirListe, 60000);
@@ -955,6 +1063,7 @@ $('photo').addEventListener('change', async ev => {
   const urlPhoto = window.URL_PHOTO = URL.createObjectURL(f);
   // Jeton unique de cette photo : si elle est renvoyée (réseau coupé, file d'attente), le serveur
   // reconnaît le jeton et ne crée pas un 2e fichier.
+  chronoDebut();
   const jeton = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
   etat('⏳', 'Envoi en cours…', 'Ne ferme pas l’application');
   const achat = { pieces: 1, url: urlPhoto, attendre: false, fini: false, suite: null };
@@ -963,8 +1072,10 @@ $('photo').addEventListener('change', async ev => {
   menuLecture(urlPhoto, 'Envoi de la photo…', achat);
   try {
     const dataUrl = await preparer(f);
-    google.script.run
-      .withSuccessHandler(r => {
+    chronoEtape('préparation');
+    // aDeja : la lecture faite par le serveur dans le même appel (idée 10) ; sinon on la demande à part.
+    const envoye = (r, aDeja) => {
+      if (aDeja === undefined) chronoEtape('envoi');
         const ref = courant = { id: r.id, km: '', consigne: consigne, url: urlPhoto };
         achat.resoudre(r.id); achat.ref = ref;
         if (consigne) google.script.run.withSuccessHandler(() => {}).withFailureHandler(() => {}).consigneRecu(CLE, r.id, consigne);
@@ -978,8 +1089,8 @@ $('photo').addEventListener('change', async ev => {
         const plusTard = fn => { if (achat.attendre) achat.suite = fn; else fn(); };
         // Si la lecture traîne (réseau faible), on n'attend pas plus de 30 s : la grille s'ouvre.
         const delai = setTimeout(() => { if (courant === ref && !choisi) plusTard(() => { if (courant === ref && !choisi) menuTypes('⏱️ Lecture trop longue. Choisis le poste :'); }); }, 30000);
-        google.script.run
-          .withSuccessHandler(a => {
+        const succes = a => {
+            chronoEtape(aDeja ? 'envoi+lecture' : 'lecture');
             clearTimeout(delai);
             achat.analyseFinie();
             if (courant !== ref) return;
@@ -993,10 +1104,14 @@ $('photo').addEventListener('change', async ev => {
             ref.lu = { marchand: a.marchand || '', montant: a.montant || '', date: a.date || '' };
             envoyerAllege(r.id, urlPhoto, a.cadre);
             rafraichirListe();
+            // Idée 9 : le serveur a répondu dès la lecture ; le tableur et la recherche Google se font maintenant, en arrière-plan.
+            if (a.aCompleter) completer(r.id, ref);
+            chronoFin('affichage', a.chrono || '');
             plusTard(() => conclure(a));
-          })
-          .withFailureHandler(() => { clearTimeout(delai); achat.analyseFinie(); if (courant === ref && !choisi) plusTard(() => { if (courant === ref && !choisi) menuTypes('⚠️ Lecture impossible. Choisis le poste :'); }); })
-          .analyserRecu(CLE, r.id);
+        };
+        const rate = () => { clearTimeout(delai); achat.analyseFinie(); if (courant === ref && !choisi) plusTard(() => { if (courant === ref && !choisi) menuTypes('⚠️ Lecture impossible. Choisis le poste :'); }); };
+        if (aDeja !== undefined) { if (aDeja) succes(aDeja); else rate(); }
+        else google.script.run.withSuccessHandler(succes).withFailureHandler(rate).analyserRecu(CLE, r.id);
         function conclure(a) {
             if (courant !== ref) return;
             achat.fini = true; window.PIECE_SUITE = null;
@@ -1014,15 +1129,45 @@ $('photo').addEventListener('change', async ev => {
             else if (p.usage) menuUsage(p, '', true);
             else classer(p, '', '');                  // classé tout seul ; « Changer » reste possible
         }
-      })
-      .withFailureHandler(err => { achat.resoudre(null); achat.analyseFinie(); cacherPanneau(); etat('⚠️', 'Échec de l’envoi. Touche pour réessayer.', String(err && err.message || err)); })
-      .envoyerRecu(CLE, QUI, dataUrl, jeton);
+          };
+    const echec = err => { achat.resoudre(null); achat.analyseFinie(); cacherPanneau(); etat('⚠️', 'Échec de l’envoi. Touche pour réessayer.', String(err && err.message || err)); };
     window.CONSIGNE_ENVOI = consigne;   // gardée avec la photo si le réseau manque
+    envoyerEtLire(dataUrl, jeton, envoye, echec);
   } catch (err) {
     cacherPanneau();
     etat('⚠️', 'Photo illisible. Touche pour réessayer.', String(err));
   }
 });
+
+// Idée 10 : envoi et lecture en un seul appel (le serveur lit la photo qu'il vient de recevoir).
+// Si le serveur n'a pas encore cette fonction (Code.gs pas encore installé), on revient aux 2 appels.
+function envoyerEtLire(dataUrl, jeton, envoye, echec) {
+  const deuxAppels = () => google.script.run.withSuccessHandler(r => envoye(r)).withFailureHandler(echec).envoyerRecu(CLE, QUI, dataUrl, jeton);
+  if (localStorage.getItem('serveurSansEnvoiLecture') === '1' && Date.now() - (+localStorage.getItem('serveurVerifie') || 0) < 3600000) return deuxAppels();
+  try {
+    google.script.run
+      .withSuccessHandler(r => { localStorage.removeItem('serveurSansEnvoiLecture'); envoye(r, r.analyse || null); })
+      .withFailureHandler(err => {
+        if (/inconnue|not a function|unknown|introuvable/i.test(String(err && err.message || err))) {
+          localStorage.setItem('serveurSansEnvoiLecture', '1'); localStorage.setItem('serveurVerifie', Date.now()); deuxAppels();
+        } else echec(err);
+      })
+      .envoyerEtLire(CLE, QUI, dataUrl, jeton);
+  } catch (e) { localStorage.setItem('serveurSansEnvoiLecture', '1'); localStorage.setItem('serveurVerifie', Date.now()); deuxAppels(); }
+}
+// Idée 9 : tableur, Google Places et doublons après l'affichage du poste. Si l'app se ferme avant, le serveur le fait seul (5 min).
+function completer(id, ref, essai) {
+  google.script.run
+    .withSuccessHandler(c => {
+      rafraichirListe();
+      if (!c || courant !== ref) return;
+      if (c.marchand && ref.lu) ref.lu.marchand = c.marchand;
+      if (c.ajoutee && document.body.className !== 'pret') $('detail').textContent = '📎 Même dépense : photo ' + c.ajoutee + ' ajoutée à la ligne existante';
+      else if (c.doublon && document.body.className !== 'pret') $('detail').textContent = '⚠️ Doublon possible : déjà envoyé par ' + c.doublon;
+    })
+    .withFailureHandler(() => { if ((essai || 0) < 2) setTimeout(() => completer(id, ref, (essai || 0) + 1), 15000); })
+    .completerRecu(CLE, id);
+}
 
 // Pièce de la même facture : envoi, lecture (elle complète seulement les cases vides), puis retour au résumé.
 async function envoyerPiece(f, ref) {
@@ -1069,7 +1214,8 @@ async function preparer(f) {
     const c = zoneDuRecu(img);
     if (c) { x = c.x; y = c.y; w = c.w; h = c.h; }
   }
-  const echelle = Math.min(1, COTE_MAX / Math.max(w, h));
+  const long = Math.max(w, h) / Math.min(w, h) > 2.2;   // reçu très long : petits caractères
+  const echelle = Math.min(1, (long ? COTE_LONG : COTE_MAX) / Math.max(w, h));
   const cv = document.createElement('canvas');
   cv.width = Math.round(w * echelle); cv.height = Math.round(h * echelle);
   cv.getContext('2d').drawImage(img, x, y, w, h, 0, 0, cv.width, cv.height);
@@ -1194,7 +1340,7 @@ function zoneDuRecu(img) {
           .then(r => ok && ok(r), async e => {
             console.error(e);
             // Envoi de photo sans réseau : on la garde au lieu de la perdre.
-            if (nom === 'envoyerRecu' && (e instanceof TypeError || !navigator.onLine)) {
+            if ((nom === 'envoyerRecu' || nom === 'envoyerEtLire') && (e instanceof TypeError || !navigator.onLine)) {
               try {
                 await garder(args, window.CONSIGNE_ENVOI);
                 pastille((await enAttente()).length);
@@ -1260,6 +1406,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=30"></script>
+<script src="camera.js?v=31"></script>
 </body>
 </html>
