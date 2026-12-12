@@ -287,6 +287,7 @@
     <b>🖨️ Imprimer les reçus</b>
     <label>Mois <input type="month" id="impMois"></label>
     <label><input type="checkbox" id="impBureau" checked> Bureau seulement</label>
+    <label>Colonnes <select id="impCols"><option value="auto">Auto</option><option value="3">3</option><option value="4">4</option></select></label>
     <button id="impPreparer">Préparer</button>
     <button id="impImprimer" disabled>Imprimer ou PDF</button>
     <button id="impFermer">Fermer</button>
@@ -1148,18 +1149,26 @@ $('impPreparer').onclick = async () => {
         } catch (e) { morceaux.push({ erreur: true, legende: r.commerce + ' (' + r.date + ') : photo non chargée — ' + String(e && e.message || e || '?').slice(0, 80) }); }
       }
     }
-    mettreEnPage(morceaux);
-    etat(recus.length + ' reçus, ' + morceaux.length + ' photos, ' + $('impPages').children.length + ' pages. Vérifie, puis « Imprimer ou PDF ».');
+    // Demande de F (2026-12-12) : 6 à 8 reçus par feuille. « Auto » prend 4 colonnes si ça sauve au moins 1 feuille sur 5
+    // (reçus étroits ou courts), sinon 3 colonnes (plus gros, plus lisible).
+    const choix = $('impCols').value;
+    let nc = choix === 'auto' ? 3 : +choix;
+    $('impPages').innerHTML = ''; const p3 = mettreEnPage(morceaux, nc);
+    if (choix === 'auto') { $('impPages').innerHTML = ''; const p4 = mettreEnPage(morceaux, 4);
+      if (p4 > p3 * 0.8) { $('impPages').innerHTML = ''; mettreEnPage(morceaux, 3); } else nc = 4; }
+    const pages = $('impPages').children.length;
+    etat(recus.length + ' reçus, ' + morceaux.length + ' photos, ' + pages + ' pages (' + nc + ' colonnes, ' + (morceaux.length / Math.max(1, pages)).toFixed(1).replace('.', ',') + ' photos par page). Vérifie, puis « Imprimer ou PDF ».');
     $('impImprimer').disabled = false;
   } catch (e) { etat('⚠️ ' + (e && e.message || e)); }
 };
 // 3 colonnes par page ; chaque reçu prend la largeur d'une colonne (un très long reçu est réduit à la hauteur de la page).
-function mettreEnPage(morceaux) {
+function mettreEnPage(morceaux, N) {
+  N = N || 3;
   // 3 colonnes par feuille lettre ; chaque reçu va dans la première colonne de la feuille où il entre (moins de papier).
-  const PX = 96, largeur = (8.5 - 0.7 - 0.3) / 3 * PX, hauteur = (11 - 0.7) * PX, legende = 16, ecart = 0.12 * PX;
+  const PX = 96, largeur = (8.5 - 0.7 - 0.15 * (N - 1)) / N * PX, hauteur = (11 - 0.7) * PX, legende = 16, ecart = 0.12 * PX;
   let page = null, cols = [];
   const nouvelleColonne = () => {
-    if (!page || cols.length === 3) { page = document.createElement('div'); page.className = 'feuille'; $('impPages').appendChild(page); cols = []; }
+    if (!page || cols.length === N) { page = document.createElement('div'); page.className = 'feuille'; $('impPages').appendChild(page); cols = []; }
     const c = { el: document.createElement('div'), reste: hauteur }; c.el.className = 'col'; page.appendChild(c.el); cols.push(c); return c;
   };
   morceaux.forEach(m => {
@@ -1167,14 +1176,14 @@ function mettreEnPage(morceaux) {
     if (h + legende > hauteur) { w = w * (hauteur - legende) / h; h = hauteur - legende; }
     let col = cols.find(c => h + legende <= c.reste);
     if (!col) {   // sinon, réduire jusqu'à 15 % pour entrer dans une colonne commencée (moins de feuilles)
-      col = cols.find(c => (c.reste - legende) / h >= 0.85);
+      col = cols.find(c => (c.reste - legende) / h >= 0.8);   // jusqu'à 20 % plus petit pour entrer dans une colonne commencée
       if (col) { const k = (c => (c.reste - legende) / h)(col); w *= k; h *= k; } else col = nouvelleColonne();
     }
     const f = document.createElement('figure');
     f.innerHTML = (m.img ? '<img alt="" style="width:' + w.toFixed(1) + 'px" src="' + m.url + '">' : '') + '<figcaption>' + echap(m.legende) + '</figcaption>';
     col.el.appendChild(f); col.reste -= h + legende + ecart;
   });
-  while (page && cols.length < 3) nouvelleColonne();   // garde la largeur des colonnes sur la dernière feuille
+  while (page && cols.length < N) nouvelleColonne();   // garde la largeur des colonnes sur la dernière feuille
   return document.querySelectorAll('#impPages .feuille').length;
 }
 
@@ -1540,6 +1549,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=33"></script>
+<script src="camera.js?v=34"></script>
 </body>
 </html>
