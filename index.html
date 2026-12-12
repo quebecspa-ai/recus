@@ -207,6 +207,10 @@
   #choix .arts button .p { white-space: nowrap; color: #374151; font-weight: 700; }
   #choix .arts button.B { background: #dbeafe; color: #1e3a8a; box-shadow: inset 0 0 0 2px #3b82f6; }
   #choix .arts button.A { background: #fef3c7; color: #78350f; box-shadow: inset 0 0 0 2px #f59e0b; }
+  #choix .arts button.phO { background: #dbeafe; color: #0c4a6e; box-shadow: inset 0 0 0 2px #0369a1; }
+  #choix .arts button.phM { background: #cffafe; color: #164e63; box-shadow: inset 0 0 0 2px #0891b2; }
+  #choix .arts button.phH { background: #f1f5f9; color: #334155; box-shadow: inset 0 0 0 2px #94a3b8; }
+  #choix .arts button.phN { background: #fef3c7; color: #78350f; box-shadow: inset 0 0 0 2px #d97706; }
   #choix .arts button:active { transform: scale(.98); }
   #chrono { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.85); color: #fff; overflow: auto; padding: 18px;
             font: 13px/1.45 ui-monospace, monospace; user-select: text; white-space: pre-wrap; }
@@ -735,10 +739,61 @@ function resumeDetaille() {
   minuterie = setTimeout(() => { if (courant === ref) resume(); }, 30000);
   $('panneau').onpointerdown = () => { clearTimeout(minuterie); const m = ch.querySelector('.minuterie'); if (m) m.classList.add('arret'); };
 }
+// Pharmacies (demande de F, 2026-12-12) : chaque article pré-classé, on touche pour changer :
+// 💊 ordonnance → 🩹 sans ordonnance → 🧻 hygiène → 🍫🥤 nourriture (comptée en Épicerie) → 💊…
+// Seule l'ordonnance part dans le courriel de réclamation.
+const PHARMA = { O: ['💊', 'Ordonnance'], M: ['🩹', 'Sans ordonnance'], H: ['🧻', 'Hygiène'], N: ['🍫🥤', 'Nourriture'] };
+function menuPharmacie(ref) {
+  const arts = ref.repartir.articles || [];
+  const codes = arts.map(a => PHARMA[a.s] ? a.s : 'H');
+  const argent = n => n.toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+  panneau('💊 ' + ((ref.lu && ref.lu.marchand) || 'Pharmacie') + ' : vérifie le classement', []);
+  const c = $('choix');
+  c.innerHTML = '<div class="aide large" style="margin:-6px 4px 8px">J’ai classé chaque article. Touche un article pour changer : '
+    + '💊 ordonnance, 🩹 sans ordonnance, 🧻 hygiène, 🍫🥤 nourriture (va dans Épicerie).</div><div class="arts"></div>';
+  const liste = c.querySelector('.arts'), SUIVANT = { O: 'M', M: 'H', H: 'N', N: 'O' };
+  const ok = document.createElement('button'); ok.className = 'fort large';
+  const maj = () => {
+    const t = l => arts.reduce((s, a, i) => s + (codes[i] === l ? a.prix : 0), 0);
+    ok.textContent = '✅ Enregistrer' + ['O', 'M', 'H', 'N'].filter(l => t(l)).map(l => ' · ' + PHARMA[l][0] + ' ' + argent(t(l))).join('');
+  };
+  arts.forEach((a, i) => {
+    const el = document.createElement('button');
+    const dessin = () => { el.className = 'ph' + codes[i]; el.innerHTML = '<span>' + PHARMA[codes[i]][0] + '</span><span class="n">' + echap(a.nom) + '</span><span class="p">' + argent(a.prix) + '</span>'; };
+    dessin();
+    el.onclick = () => { choisi = true; codes[i] = SUIVANT[codes[i]]; dessin(); maj(); if (navigator.vibrate) navigator.vibrate(20); };
+    liste.appendChild(el);
+  });
+  maj();
+  ok.onclick = () => {
+    choisi = true;
+    panneau('Enregistrement…', []);
+    const envoyer = essai => google.script.run
+      .withSuccessHandler(r => {
+        if (courant !== ref) return;
+        const m = (r && r.montants) || {}, nb = (r && r.nombres) || {};
+        const msg = ['O', 'M', 'H', 'N'].filter(l => nb[l]).map(l => PHARMA[l][0] + ' ' + PHARMA[l][1] + ' ' + argent(m[l] || 0)).join(' · ') || '✅ Enregistré';
+        const reclame = !!nb.O;
+        ref.classe = Object.assign({}, ref.classe, { sante: reclame, details: [ref.classe && ref.classe.details, msg].filter(Boolean).join(' / ') });
+        const pp = r && r.poste && POSTES.filter(x => x.court === r.poste)[0];
+        if (pp) { ref.classe.poste = titre(pp); try { garderPosteLocal(ref.id, pp.nom); } catch (e) {} }
+        if (reclame) attendreSante(ref.id);
+        panneau(msg + (reclame ? ' — 📧 le courriel pour l’assurance part dans quelques minutes' : ''), []);
+        setTimeout(() => { if (courant === ref) resume(); }, 2500);
+      })
+      .withFailureHandler(() => { if (essai < 2) setTimeout(() => envoyer(essai + 1), 4000); else if (courant === ref) { panneau('⚠️ Classement non enregistré. Réessaie.', []); setTimeout(() => menuPharmacie(ref), 1500); } })
+      .repartirRecu(CLE, ref.id, codes);
+    envoyer(0);
+  };
+  c.appendChild(ok);
+  const plus = document.createElement('button'); plus.className = 'discret'; plus.textContent = 'Plus tard';
+  plus.onclick = () => { choisi = true; resume(); }; c.appendChild(plus);
+}
 // Costco et magasins mixtes (demande de F, 2026-12-12) : « Y en a-t-il pour le bureau ? »
 // Chaque article : 🏠 perso → 🏢 bureau → 🚗 entretien auto (on touche pour changer). L'app pré-coche le papier, l'encre
 // et les fournitures (bureau) et le lave-glace (auto) ; nourriture et vêtements restent perso. On peut aussi dicter.
 function menuRepartir(ref) {
+  if (ref.repartir && ref.repartir.pharmacie) return menuPharmacie(ref);
   const arts = (ref.repartir && ref.repartir.articles) || [];
   const codes = arts.map(a => a.s || '');
   const argent = n => n.toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
@@ -876,7 +931,7 @@ function classer(p, v, u, aq, nom, pers) {
   // Demande de F (2026-12-08) : « C'est inscrit » tout de suite ; l'enregistrement se fait en arrière-plan.
   ref.classe = { poste: titre(p), details: [v, u ? u.replace('-', ' ') : '', aq, nom, pers, ref.km ? ref.km + ' km' : ''].filter(Boolean).join(' / ') };
   mettreEnFile([CLE, ref.id, p.nom, v || '', ref.km || '', u || '', aq || '', nom || '', pers || ''], ref.lu && ref.lu.marchand);
-  ref.classe.sante = p.nom === 'Santé';
+  ref.classe.sante = p.reclame || p.nom === 'Santé' || p.nom === 'Ordonnance';   // courriel iA : Santé et Ordonnance seulement
   if (ref.depuisListe) annonce('✅ Reclassé : ' + ref.classe.poste + (ref.classe.details ? ' / ' + ref.classe.details : ''));
   garderPosteLocal(ref.id, p.nom, [v, u ? (/^Perso/.test(u) ? 'Perso' : u) : '', aq, pers].filter(Boolean).join(' · '));
   if (ref.classe.sante) attendreSante(ref.id);
@@ -1549,6 +1604,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=34"></script>
+<script src="camera.js?v=35"></script>
 </body>
 </html>
