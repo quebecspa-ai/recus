@@ -585,7 +585,7 @@ function menuPersonnes(p, detecte) {  // Vêtements : pour qui?
   if (detecte && navigator.vibrate) navigator.vibrate([80, 60, 80]);
 }
 function suite(p, v) {               // après le poste (et le véhicule) : Bureau ou Perso?
-  if (p.nom === 'Essences') return classer(p, v, 'Bureau');   // l'essence va toujours au bureau (F, 2026-12-08)
+  if (p.auto) return classer(p, v, 'Auto');   // auto : enveloppe Automobiles, plus de bureau/perso (F, 2026-12-12)
   if (p.usage) menuUsage(p, v); else classer(p, v, '');
 }
 function menuUsage(p, v, detecte) {
@@ -1604,6 +1604,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=35"></script>
+<script src="camera.js?v=36"></script>
 </body>
 </html>
