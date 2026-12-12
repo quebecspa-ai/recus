@@ -878,7 +878,9 @@ $('amzRetour').onclick = () => {
 $('amzFiltre').onchange = $('amzAn').onchange = () => { AMZ.liste.forEach(c => delete c.passe); AMZ.i = 0; amzMontrer(); };
 $('amzFermer').onclick = () => document.documentElement.classList.remove('amazon');
 $('ouvrirAmazon').onclick = ouvrirAmazon;
-if (!/^fr[ée]d[ée]ric$/i.test(QUI || '')) $('ouvrirAmazon').style.display = 'none';   // F seulement
+// 📦 : Frédéric et sa conjointe (demande de F, 2026-12-12). Sans l'imprimante, le bouton prend sa place.
+if (!/^(fred|mari)/.test(String(QUI || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) $('ouvrirAmazon').style.display = 'none';
+else if ($('ouvrirImpression').style.display === 'none') $('ouvrirAmazon').style.right = '18px';
 $('impPreparer').onclick = async () => {
   const mois = $('impMois').value, etat = t => $('impEtat').textContent = t;
   $('impPages').innerHTML = ''; $('impImprimer').disabled = true;
@@ -1258,6 +1260,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=29"></script>
+<script src="camera.js?v=30"></script>
 </body>
 </html>
