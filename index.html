@@ -242,6 +242,96 @@
   #choix button.micro { width: 64px; flex: none; font-size: 30px; padding: 0; text-align: center; border-radius: 50%;
                         background: var(--fond, #1e3a5f); box-shadow: none; }
   #choix button.micro.ecoute { animation: ecoute 1s ease-in-out infinite; }
+  /* ❓ Fil de questions (F, 2026-12-15) : une carte par reçu douteux, réglée d'un toucher. */
+  #ouvrirFil { position: absolute; top: 18px; right: 130px; width: 46px; height: 46px; border-radius: 50%; padding: 0;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); font-size: 21px; line-height: 1; cursor: pointer;
+    display: none; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
+  #ouvrirFil .pastille { position: absolute; top: -4px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+    background: #dc2626; color: #fff; font-size: 12px; font-weight: 800; line-height: 20px; }
+  #fil { display: none; position: fixed; inset: 0; z-index: 50; background: #f3f4f6; color: #111827; overflow: auto;
+    padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  html.fil #fil { display: block; }
+  #fil .barre { position: sticky; top: 0; z-index: 2; background: #1e3a5f; color: #fff; padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: 15px; }
+  #fil .barre button { font: inherit; padding: 6px 12px; border-radius: 10px; border: 0; margin-left: auto; }
+  #filCarte { margin: 12px; background: #fff; border-radius: 20px; box-shadow: 0 4px 16px rgba(0,0,0,.08); overflow: hidden; }
+  #filPhoto { display: block; width: 100%; height: 34vh; object-fit: contain; background: #111827; }
+  #filPhoto.vide { background: #e5e7eb; }
+  #filCarte .corps { padding: 14px 16px 16px; }
+  #filCarte .commerce { font-size: 21px; font-weight: 800; line-height: 1.15; }
+  #filCarte .ligne2 { display: flex; justify-content: space-between; color: #6b7280; font-size: 15px; margin-top: 2px; }
+  #filCarte .ligne2 b { color: #111827; font-size: 19px; }
+  #filCarte .bulle { margin: 12px 0 14px; padding: 10px 12px; border-radius: 12px; background: #fef3c7; color: #78350f; font-size: 16px; font-weight: 600; }
+  #filChoisi { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 0; border-radius: 16px; color: #fff;
+    font: inherit; font-size: 22px; font-weight: 800; text-align: left; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+  #filChoisi .ic { font-size: 40px; }
+  #filChoisi .sous { display: block; font-size: 14px; font-weight: 600; opacity: .85; }
+  #filUsage { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  #filUsage button, #filClient button { font: inherit; font-size: 19px; font-weight: 800; padding: 14px 8px; border-radius: 14px; border: 2px solid #d1d5db; background: #fff; color: #111827; }
+  #filUsage button.propose { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  #filUsage button.propose.perso { background: #15803d; border-color: #15803d; }
+  #filUsage button.ok { grid-column: span 2; background: #047857; border-color: #047857; color: #fff; }
+  #filClient { margin-top: 10px; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  #filClient input { font: inherit; font-size: 18px; padding: 12px; border-radius: 12px; border: 2px solid #d1d5db; min-width: 0; }
+  #filClient .puces { grid-column: span 2; display: flex; flex-wrap: wrap; gap: 6px; }
+  #filClient .puces button { font-size: 14px; font-weight: 600; padding: 6px 10px; border-width: 1px; }
+  #filClient .deux { grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  #filClient .deux .ok { background: #047857; border-color: #047857; color: #fff; }
+  #filAutres { margin-top: 16px; }
+  #filAutres .titre { font-size: 13px; color: #6b7280; margin-bottom: 6px; }
+  #filAutres .rang { display: flex; flex-wrap: wrap; gap: 8px; }
+  #filAutres button { width: 64px; padding: 6px 2px; border-radius: 12px; border: 1px solid #e5e7eb; background: #f9fafb; font: inherit;
+    font-size: 10.5px; line-height: 1.15; color: #374151; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  #filAutres button .ic { font-size: 24px; }
+  #filBas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: #fff; box-shadow: 0 -8px 24px rgba(0,0,0,.12);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  #filBas button { font: inherit; font-size: 14px; font-weight: 700; padding: 11px 4px; border-radius: 12px; border: 0; background: #e5e7eb; color: #111827; }
+  #filFin { padding: 40px 20px; text-align: center; font-size: 20px; }
+  /* 🏦 Comptes et relevés (F, 2026-12-15) : répertoire des comptes, dépôt des relevés PDF, bilan du jumelage. */
+  #ouvrirComptes { position: absolute; top: 74px; right: 18px; width: 46px; height: 46px; border-radius: 50%; padding: 0;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); font-size: 21px; line-height: 1; cursor: pointer;
+    display: none; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
+  #comptes { display: none; position: fixed; inset: 0; z-index: 50; background: #f3f4f6; color: #111827; overflow: auto;
+    padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  html.comptes #comptes { display: block; }
+  #comptes .barre { position: sticky; top: 0; z-index: 2; background: #1e3a5f; color: #fff; padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: 15px; }
+  #comptes .barre button { font: inherit; padding: 6px 12px; border-radius: 10px; border: 0; margin-left: auto; }
+  #cptListe .groupe { margin: 16px 14px 6px; font-size: 13px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
+  .cpt { margin: 0 12px 10px; background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.06); padding: 12px 14px; }
+  .cpt.enfant { margin-left: 34px; border-left: 4px solid #c7d2fe; }
+  .cpt .haut { display: flex; align-items: center; gap: 12px; }
+  .cpt .ic { font-size: 30px; }
+  .cpt .nom { font-size: 18px; font-weight: 800; line-height: 1.15; }
+  .cpt .nom small { font-weight: 600; color: #6b7280; }
+  .cpt .qui, .cpt .info { font-size: 13px; color: #6b7280; margin-top: 2px; }
+  .cpt .alerte { font-size: 13px; color: #9a3412; background: #ffedd5; border-radius: 8px; padding: 4px 8px; margin-top: 8px; display: inline-block; }
+  .cpt .bilan { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .cpt .bilan span { font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+  .cpt .bilan .v { background: #dcfce7; color: #166534; } .cpt .bilan .j { background: #fef3c7; color: #92400e; }
+  .cpt .bilan .r { background: #fee2e2; color: #991b1b; } .cpt .bilan .b { background: #e0e7ff; color: #3730a3; }
+  .cpt .actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+  .cpt .actions button { font: inherit; font-size: 15px; font-weight: 700; padding: 10px; border-radius: 12px; border: 0; background: #1d4ed8; color: #fff; }
+  .cpt .actions button.leger { background: #e5e7eb; color: #111827; }
+  .cpt .envoi { font-size: 14px; margin-top: 8px; color: #1d4ed8; font-weight: 600; }
+  .mini { width: 58px; height: 38px; border-radius: 6px; position: relative; flex: none; box-shadow: 0 2px 5px rgba(0,0,0,.25); overflow: hidden;
+    color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .02em; }
+  .mini .puce { position: absolute; left: 6px; top: 12px; width: 11px; height: 8px; border-radius: 2px; background: linear-gradient(135deg,#f5d77a,#c9a227); }
+  .mini .txt { position: absolute; left: 5px; top: 3px; white-space: nowrap; }
+  .mini .res { position: absolute; right: 4px; bottom: 3px; font-size: 8px; font-style: italic; }
+  .mini .mc { position: absolute; right: 4px; bottom: 4px; width: 22px; height: 13px; }
+  .mini .mc::before, .mini .mc::after { content: ''; position: absolute; top: 0; width: 13px; height: 13px; border-radius: 50%; }
+  .mini .mc::before { left: 0; background: #eb001b; } .mini .mc::after { right: 0; background: #f79e1b; opacity: .85; }
+  .mini.banque { display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  #cptForm { margin: 12px; background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.08); display: none; }
+  #cptForm.ouvert { display: grid; gap: 8px; }
+  #cptForm b { font-size: 17px; }
+  #cptForm input { font: inherit; font-size: 17px; padding: 11px; border-radius: 12px; border: 2px solid #d1d5db; min-width: 0; }
+  #cptForm .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #cptForm button { font: inherit; font-size: 17px; font-weight: 800; padding: 12px; border-radius: 12px; border: 0; background: #047857; color: #fff; }
+  #cptForm button.leger { background: #e5e7eb; color: #111827; }
+  #cptVide { padding: 30px 20px; text-align: center; color: #6b7280; }
+  #cptBas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: #fff; box-shadow: 0 -8px 24px rgba(0,0,0,.12);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #cptBas button { font: inherit; font-size: 15px; font-weight: 800; padding: 13px 4px; border-radius: 12px; border: 0; background: #e5e7eb; color: #111827; }
   @keyframes ecoute { 50% { transform: scale(1.15); box-shadow: 0 0 0 10px rgba(220,38,38,.25); } }
   .aide { grid-column: span 2; font-size: 14px; color: #6b7280; min-height: 4px; margin: -2px 4px 0; }
 </style>
@@ -264,7 +354,7 @@
 </head>
 <body class="pret">
 <header>
-  <div id="bonjour">Bonjour 👋</div><button id="ouvrirImpression" title="Imprimer les reçus d'un mois">🖨️</button><button id="ouvrirAmazon" title="Trier les commandes Amazon">📦</button>
+  <div id="bonjour">Bonjour 👋</div><button id="ouvrirImpression" title="Imprimer les reçus d'un mois">🖨️</button><button id="ouvrirAmazon" title="Trier les commandes Amazon">📦</button><button id="ouvrirFil" title="Questions sur les reçus">❓<span class="pastille" id="filPastille"></span></button><button id="ouvrirComptes" title="Comptes et relevés">🏦</button>
   <h1>Reçus</h1>
   <div id="compteur">Aucun reçu envoyé aujourd’hui</div>
   <div id="liste"></div>
@@ -294,6 +384,7 @@
     <label>Colonnes <select id="impCols"><option value="auto">Auto</option><option value="3">3</option><option value="4">4</option></select></label>
     <button id="impPreparer">Préparer</button>
     <button id="impImprimer" disabled>Imprimer ou PDF</button>
+    <button id="impComptable" title="Excel, Sommaire T2125 et reçus Bureau de l'année du mois choisi">📁 Dossier du comptable</button>
     <button id="impFermer">Fermer</button>
     <div id="impEtat"></div>
   </div>
@@ -313,6 +404,19 @@
     <button id="amzBureau">🏢 Bureau</button><button id="amzMaison">🏠 Maison</button>
     <button class="petit" id="amzRetour">↩️ Précédente</button><button class="petit" id="amzPasser">Plus tard ⏭️</button>
   </div>
+</div>
+<div id="fil">
+  <div class="barre"><b>❓ Questions</b><span id="filEtat"></span><button id="filFermer">Fermer</button></div>
+  <div id="filCarte"></div>
+  <div id="filBas"><button id="filRetour">↩️ Précédente</button><button id="filPasser">Plus tard ⏭️</button><button id="filPas">🚫 Pas une dépense</button></div>
+</div>
+<div id="comptes">
+  <div class="barre"><b>🏦 Comptes et relevés</b><button id="cptFermer">Fermer</button></div>
+  <div id="cptForm"></div>
+  <div id="cptListe"></div>
+  <div id="cptBas"><button id="cptAjBanque">➕ Compte de banque</button><button id="cptAjCarte">➕ Carte de crédit</button></div>
+  <input id="cptFichiers" type="file" accept="application/pdf,.pdf" multiple style="display:none">
+  <input id="cptImage" type="file" accept="image/*" capture="environment" style="display:none">
 </div>
 <div id="dernier"><button class="fort" id="dernierPiece">📎 Ajouter une pièce</button><button id="dernierDetails">✏️ Détails</button></div>
 <div id="chrono"></div>
@@ -569,10 +673,20 @@ function montrerCategorie(p) {
 }
 function choisirPoste(p) {
   montrerCategorie(p);
-  if (p.auto) menuVehicules(p);
+  if (p.nom === 'Garantie') menuGarantie(p);
+  else if (p.auto) menuVehicules(p);
   else if (p.personne) menuPersonnes(p);
   else if (p.perso) classer(p, '', 'Perso');
   else suite(p, '');
+}
+// Garantie (feuille de route, idée 5) : durée, puis courriel de rappel un mois avant la fin.
+function menuGarantie(p) {
+  const id = courant && courant.id;
+  const avec = mois => { classer(p, '', ''); if (id && mois) google.script.run.withSuccessHandler(r => r && r.fin && annonce('🛡️ Garantie jusqu’au ' + r.fin + ' : rappel un mois avant'))
+    .withFailureHandler(() => {}).garantieRecu(CLE, id, mois); };
+  panneau('🛡️ Garantie : combien de temps?', [[12, '1 an'], [24, '2 ans'], [36, '3 ans'], [60, '5 ans'], [120, '10 ans']]
+    .map(d => ({ texte: d[1], classe: 'fort', action: () => avec(d[0]) }))
+    .concat([{ texte: 'Je ne sais pas', classe: 'discret large', action: () => avec(0) }]));
 }
 function menuPersonnes(p, detecte) {  // Vêtements : pour qui?
   panneau(titre(p) + (detecte ? ' détecté' : '') + ' : pour qui?',
@@ -1063,6 +1177,13 @@ function ouvrirImpression() {
 $('ouvrirImpression').onclick = ouvrirImpression;
 if (!/^fr[ée]d[ée]ric$/i.test(QUI || '')) $('ouvrirImpression').style.display = 'none';   // l'impression : F seulement
 $('impFermer').onclick = () => document.documentElement.classList.remove('imprimer');
+// Dossier de fin d'année pour le comptable (feuille de route, idée 3) : fait par le serveur, courriel quand c'est prêt.
+$('impComptable').onclick = () => {
+  const an = String($('impMois').value || '').slice(0, 4) || String(new Date().getFullYear() - 1);
+  $('impEtat').textContent = '📁 Dossier ' + an + ' : préparation…';
+  google.script.run.withSuccessHandler(m => { $('impEtat').textContent = '📁 ' + m; })
+    .withFailureHandler(e => { $('impEtat').textContent = '⚠️ ' + (e && e.message || e); }).dossierComptable(CLE, an);
+};
 $('impImprimer').onclick = () => window.print();
 const appel = (fn, ...args) => new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](...args));
 // ---------- 📦 Tri des commandes Amazon (demande de F, 2026-12-11) ----------
@@ -1178,6 +1299,258 @@ $('ouvrirAmazon').onclick = ouvrirAmazon;
 // 📦 : Frédéric et sa conjointe (demande de F, 2026-12-12). Sans l'imprimante, le bouton prend sa place.
 if (!/^(fred|mari)/.test(String(QUI || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) $('ouvrirAmazon').style.display = 'none';
 else if ($('ouvrirImpression').style.display === 'none') $('ouvrirAmazon').style.right = '18px';
+
+// ---------- ❓ Fil de questions (F, 2026-12-15, idée QuickBooks) ----------
+// Une carte par reçu douteux : la photo, la dépense, le poste proposé en gros et les autres postes en petites icônes.
+// Un toucher règle la question ; l'écriture part en arrière-plan (file, réessai) et la carte suivante arrive tout de suite.
+const FIL = { liste: [], i: 0, clients: [], file: [], images: {}, choix: null, faits: [] };
+const filVisible = /^(fred|mari)/.test(String(QUI || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase());
+const filEch = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function filPastille(n) {
+  try { localStorage.setItem('filNombre', String(n)); } catch (e) {}
+  $('filPastille').textContent = n > 999 ? '999+' : n; $('filPastille').style.display = n ? '' : 'none';
+}
+function filBesoinUsage(p) { return p && p.usage && !p.auto && !p.perso && !p.direct; }
+function filUsageDe(p, u) { return !p ? '' : p.auto ? 'Auto' : (p.perso || p.direct) ? '' : (u || 'Perso'); }
+async function ouvrirFil() {
+  document.documentElement.classList.add('fil');
+  $('filCarte').innerHTML = '<div id="filFin">Chargement des questions…</div>';
+  try {
+    const r = await appel('questionsFil', CLE);
+    FIL.liste = r.questions; FIL.clients = r.clients || []; FIL.i = 0; FIL.faits = [];
+    filPastille(r.total); filMontrer();
+  } catch (e) { $('filCarte').innerHTML = '<div id="filFin">⚠️ ' + filEch(e && e.message || e) + '</div>'; }
+}
+function filImage(q) {
+  if (!FIL.images[q.id]) FIL.images[q.id] = appel('imageRecu', CLE, q.id).then(r => r && r.url || '').catch(() => '');
+  return FIL.images[q.id];
+}
+function filMontrer() {
+  const q = FIL.liste[FIL.i], reste = FIL.liste.length - FIL.i;
+  $('filEtat').textContent = reste > 0 ? (FIL.i + 1) + ' sur ' + FIL.liste.length + (FIL.file.length ? ' · ⏳ ' + FIL.file.length : '') : '';
+  if (!q) { $('filCarte').innerHTML = '<div id="filFin">🎉 Plus aucune question.<br><small>Merci !</small></div>'; return; }
+  const p = P(FIL.choix && FIL.choix.id === q.id ? FIL.choix.poste : q.poste), date = q.date ? new Date(q.date + 'T12:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }) : 'date non lue';
+  if (!FIL.choix || FIL.choix.id !== q.id) FIL.choix = { id: q.id, poste: p ? p.nom : '', usage: q.usage || '' };
+  const c = FIL.choix;
+  let h = '<img id="filPhoto" class="vide" alt="">'
+    + '<div class="corps"><div class="commerce">' + filEch(q.commerce || 'Commerce non lu') + '</div>'
+    + '<div class="ligne2"><span>' + filEch(date) + '</span><b>' + filEch(q.total || '') + '</b></div>'
+    + '<div class="bulle">' + filEch(q.texte || 'Quel poste ?') + '</div>';
+  if (p) h += '<button id="filChoisi" style="background:' + filEch(p.couleur || '#1e3a5f') + '"><span class="ic">' + p.icone + '</span><span>' + filEch(p.court)
+    + '<span class="sous">' + (q.type === 'client' ? 'Repas d\'affaires' : p.auto ? 'Auto' : filBesoinUsage(p) ? 'proposé : ' + filEch(c.usage || 'Perso') : 'proposé') + '</span></span></button>';
+  else h += '<div class="bulle" style="background:#e5e7eb;color:#374151">Aucun poste proposé : choisis-en un ci-dessous.</div>';
+  if (q.type === 'client' && p && p.nom === 'Restaurants') {
+    h += '<div id="filClient"><input id="filNom" placeholder="Nom du client" autocomplete="off"><button id="filMicro">🎤</button>'
+      + '<div class="puces">' + FIL.clients.map((n, k) => '<button data-k="' + k + '">' + filEch(n) + '</button>').join('') + '</div>'
+      + '<div class="deux"><button class="ok" id="filNomOk">✅ Client</button><button id="filEquipe">👥 Équipe</button><button id="filSeul">🏠 Perso</button></div></div>';
+  } else if (p && filBesoinUsage(p)) {
+    const u = c.usage || 'Perso';
+    h += '<div id="filUsage"><button id="filBureau" class="' + (u === 'Bureau' ? 'propose' : '') + '">🏢 Bureau</button>'
+      + '<button id="filPerso" class="' + (u !== 'Bureau' ? 'propose perso' : '') + '">🏠 Perso</button></div>';
+  } else if (p) h += '<div id="filUsage"><button class="ok" id="filOk">✅ C\'est ça</button></div>';
+  const autres = (q.autres || []).map(P).filter(x => x && (!p || x.nom !== p.nom));
+  h += '<div id="filAutres"><div class="titre">' + (p ? 'Ou un autre poste :' : 'Postes :') + '</div><div class="rang">'
+    + autres.map(x => '<button data-p="' + filEch(x.nom) + '"><span class="ic">' + x.icone + '</span>' + filEch(x.court) + '</button>').join('')
+    + '<button data-tous="1"><span class="ic">⋯</span>Tous</button></div></div></div>';
+  $('filCarte').innerHTML = h;
+  window.scrollTo(0, 0); $('fil').scrollTop = 0;
+  filImage(q).then(url => { if (FIL.liste[FIL.i] === q && url && $('filPhoto')) { $('filPhoto').src = url; $('filPhoto').classList.remove('vide'); } });
+  const n = FIL.liste[FIL.i + 1]; if (n) filImage(n);
+  // Actions
+  const ch = $('filChoisi');
+  if (ch) ch.onclick = () => { if (!filBesoinUsage(p) && q.type !== 'client') filRepondre(p.nom, filUsageDe(p, c.usage)); };
+  if ($('filOk')) $('filOk').onclick = () => filRepondre(p.nom, filUsageDe(p, c.usage));
+  if ($('filBureau')) $('filBureau').onclick = () => filRepondre(p.nom, 'Bureau');
+  if ($('filPerso')) $('filPerso').onclick = () => filRepondre(p.nom, 'Perso');
+  if ($('filNomOk')) {
+    $('filNomOk').onclick = () => { const v = $('filNom').value.trim(); if (!v) { $('filNom').focus(); return; } if (FIL.clients.indexOf(v) < 0) FIL.clients.push(v); filRepondre('Restaurants', 'Bureau', 'Client', v); };
+    $('filEquipe').onclick = () => filRepondre('Restaurants', 'Bureau', 'Équipe', '');
+    $('filSeul').onclick = () => filRepondre('Restaurants', 'Perso');
+    $('filCarte').querySelectorAll('.puces button').forEach(b => b.onclick = () => { $('filNom').value = FIL.clients[+b.dataset.k]; });
+    $('filMicro').onclick = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { $('filNom').focus(); return; }
+      try { const r = new SR(); r.lang = 'fr-CA'; r.onresult = ev => { $('filNom').value = ev.results[0][0].transcript; }; r.start(); } catch (e) { $('filNom').focus(); }
+    };
+  }
+  $('filCarte').querySelectorAll('#filAutres button').forEach(b => b.onclick = () => {
+    if (b.dataset.tous) { filTous(q); return; }
+    filChoisir(q, P(b.dataset.p));
+  });
+}
+// Un petit poste touché devient le poste choisi : s'il ne demande rien de plus, c'est réglé ; sinon Bureau / Perso.
+function filChoisir(q, x) {
+  if (!x) return;
+  if (!filBesoinUsage(x) && !(q.type === 'client' && x.nom === 'Restaurants')) { filRepondre(x.nom, filUsageDe(x, '')); return; }
+  FIL.choix = { id: q.id, poste: x.nom, usage: x.nom === (q.poste || '') ? q.usage : 'Perso' };
+  if (navigator.vibrate) navigator.vibrate(15);
+  filMontrer();
+}
+function filTous(q) {
+  const tous = POSTES.filter(x => !x.cache && x.nom !== 'Garantie');
+  $('filAutres').innerHTML = '<div class="titre">Tous les postes :</div><div class="rang">'
+    + tous.map(x => '<button data-p="' + filEch(x.nom) + '"><span class="ic">' + x.icone + '</span>' + filEch(x.court) + '</button>').join('') + '</div>';
+  $('filAutres').querySelectorAll('button').forEach(b => b.onclick = () => filChoisir(q, P(b.dataset.p)));
+}
+function filRepondre(poste, usage, avecQui, client) {
+  const q = FIL.liste[FIL.i]; if (!q) return;
+  FIL.file.push({ id: q.id, args: [poste, usage || '', avecQui || '', client || ''] });
+  FIL.faits.push(FIL.i); FIL.i++; FIL.choix = null;
+  filPastille(Math.max(0, FIL.liste.length - FIL.i));
+  if (navigator.vibrate) navigator.vibrate(30);
+  filMontrer(); filEnvoyer();
+}
+let filEnCours = false;
+async function filEnvoyer() {
+  if (filEnCours) return; filEnCours = true;
+  while (FIL.file.length) {
+    const t = FIL.file[0];
+    try { await appel('repondreQuestion', CLE, t.id, ...t.args, QUI); FIL.file.shift(); }
+    catch (e) {
+      if (/Clé invalide|inconnu/.test(String(e && e.message || e))) FIL.file.shift();
+      else await new Promise(z => setTimeout(z, 5000));
+    }
+    if (FIL.liste[FIL.i]) $('filEtat').textContent = (FIL.i + 1) + ' sur ' + FIL.liste.length + (FIL.file.length ? ' · ⏳ ' + FIL.file.length : '');
+  }
+  filEnCours = false;
+}
+$('filPasser').onclick = () => { FIL.i++; FIL.choix = null; filMontrer(); };
+$('filRetour').onclick = () => { if (FIL.i > 0) { FIL.i--; FIL.choix = null; filMontrer(); } };
+$('filPas').onclick = () => filRepondre('pasDepense', 'Perso');
+$('filFermer').onclick = () => document.documentElement.classList.remove('fil');
+$('ouvrirFil').onclick = ouvrirFil;
+if (filVisible) {
+  $('ouvrirFil').style.display = 'flex';
+  if ($('ouvrirAmazon').style.right === '18px') $('ouvrirFil').style.right = '74px';
+  filPastille(+(localStorage.getItem('filNombre') || 0));
+  setTimeout(() => appel('questionsFil', CLE).then(r => filPastille(r.total)).catch(() => {}), 4000);
+}
+
+// ---------- 🏦 Comptes et relevés (F, 2026-12-15) ----------
+const CPT = { liste: [], cible: null, envois: {} };
+const cptEch = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const cptMois = p => { if (!p) return ''; const d = new Date(p.slice(0, 7) + '-15T12:00'); return d.toLocaleDateString('fr-CA', { month: 'short', year: 'numeric' }); };
+async function ouvrirComptes() {
+  document.documentElement.classList.add('comptes');
+  if (!CPT.liste.length) $('cptListe').innerHTML = '<div id="cptVide">Chargement…</div>';
+  try { const r = await appel('comptesListe', CLE); CPT.liste = r.comptes; CPT.aClasser = r.aClasser; cptMontrer(); }
+  catch (e) { $('cptListe').innerHTML = '<div id="cptVide">⚠️ ' + cptEch(e && e.message || e) + '</div>'; }
+}
+function cptVisuel(c) {   // photo de la carte si F l'a prise, sinon petite carte dessinée (couleur et réseau)
+  if (c.image) return '<img class="mini" src="' + c.image + '" alt="" style="object-fit:cover">';
+  const n = (c.nom + ' ' + (c.institution || '')).toLowerCase();
+  if (c.type !== 'carte') {
+    const fond = /bmo|montr/.test(n) ? '#0079c1' : /manuvie/.test(n) ? '#00a758' : /bnc|nationale/.test(n) ? '#e41c23' : '#475569';
+    return '<div class="mini banque" style="background:' + fond + '">' + c.icone + '</div>';
+  }
+  let fond = '#334155', txt = '', res = /visa/.test(n) ? 'visa' : 'mc';
+  if (/1859/.test(n)) { fond = 'linear-gradient(135deg,#1c1c1c,#3a3a3a)'; txt = '<span style="color:#d4af37">1859</span>'; }
+  else if (/world elite/.test(n)) { fond = 'linear-gradient(135deg,#9ca3af,#4b5563)'; txt = 'World Elite'; }
+  else if (/rose/.test(n)) { fond = 'linear-gradient(135deg,#f9a8d4,#db2777)'; txt = 'BNC'; }
+  else if (/a[ée]roplan|td/.test(n)) { fond = 'linear-gradient(135deg,#1a1a1a,#0b5d1e)'; txt = 'Aéroplan'; }
+  else if (/rbc|royale/.test(n)) { fond = 'linear-gradient(135deg,#005daa,#002f6c)'; txt = 'RBC'; }
+  return '<div class="mini" style="background:' + fond + '"><span class="txt">' + txt + '</span><span class="puce"></span>'
+    + (res === 'visa' ? '<span class="res">VISA</span>' : '<span class="mc"></span>') + '</div>';
+}
+function cptCarte(c) {
+  const env = CPT.envois[c.id];
+  let h = '<div class="cpt' + (c.parent ? ' enfant' : '') + '" data-id="' + cptEch(c.id) + '"><div class="haut">' + cptVisuel(c) + '<div>'
+    + '<div class="nom">' + cptEch(c.nom) + (c.chiffres ? ' <small>••' + cptEch(String(c.chiffres).slice(-1)) + '</small>' : '') + '</div>'
+    + (c.titulaires ? '<div class="qui">👤 ' + cptEch(c.titulaires) + '</div>' : '')
+    + (c.parent && c.trouve ? '<div class="qui">🔎 trouvée dans le relevé de ' + cptEch(c.trouve) + '</div>' : '')
+    + '<div class="info">' + (c.releves ? c.releves + ' relevé' + (c.releves > 1 ? 's' : '') + ' · ' + cptMois(c.premier) + (c.dernier !== c.premier ? ' à ' + cptMois(c.dernier) : '') : 'Aucun relevé déposé')
+    + (c.aLire ? ' · ⏳ ' + c.aLire + ' à lire' : '') + '</div></div></div>';
+  const b = c.bilan;
+  if (b && b.tx) h += '<div class="bilan"><span class="v">✅ ' + b.trouves + ' trouvés</span>' + (b.proches ? '<span class="j">🟡 ' + b.proches + ' proches</span>' : '')
+    + '<span class="r">❌ ' + b.manquants + ' manquants</span>' + (b.connus ? '<span class="b">🔁 ' + b.connus + ' connus</span>' : '') + '</div>';
+  if (env) h += '<div class="envoi">' + cptEch(env) + '</div>';
+  h += '<div class="actions"><button data-a="deposer">📄 Déposer des relevés</button><button class="leger" data-a="modifier">✏️</button></div></div>';
+  return h;
+}
+function cptMontrer() {
+  const L = CPT.liste;
+  if (!L.length) { $('cptListe').innerHTML = '<div id="cptVide">Aucun compte. Ajoute ta première carte ou ton compte de banque avec les boutons en bas.</div>'; return; }
+  const groupes = [['carte', 'Cartes de crédit'], ['banque', 'Comptes de banque'], ['marge', 'Marges de crédit']];
+  let h = CPT.aClasser ? '<div class="cpt"><div class="info">⏳ ' + CPT.aClasser + ' relevé(s) déposé(s) sans compte : je les reconnais par les 4 derniers chiffres.</div></div>' : '';
+  groupes.forEach(([t, titre]) => {
+    const g = L.filter(c => c.type === t && !(c.parent && L.some(p => p.id === c.parent && p.type !== t)));
+    const enfants = L.filter(c => c.type === t && c.parent && L.some(p => p.id === c.parent && p.type !== t));
+    if (!g.length && !enfants.length) return;
+    h += '<div class="groupe">' + titre + '</div>' + g.map(cptCarte).join('') + enfants.map(cptCarte).join('');
+  });
+  $('cptListe').innerHTML = h;
+  $('cptListe').querySelectorAll('.cpt button').forEach(bt => bt.onclick = () => {
+    const id = bt.closest('.cpt').dataset.id, c = L.find(x => x.id === id);
+    if (bt.dataset.a === 'deposer') { CPT.cible = c; $('cptFichiers').value = ''; $('cptFichiers').click(); }
+    else cptFormulaire(c.type, c);
+  });
+}
+function cptFormulaire(type, c) {
+  const sorte = { carte: '💳 Carte de crédit', banque: '🏦 Compte de banque', marge: '📈 Marge de crédit' }[type];
+  const ex = { carte: 'ex. Visa TD Aéroplan', banque: 'ex. Compte chèques BNC', marge: 'ex. Marge BMO' }[type];
+  $('cptForm').innerHTML = '<b>' + (c ? '✏️ ' + cptEch(c.nom) : '➕ ' + sorte) + '</b>'
+    + '<input id="cptNom" placeholder="Nom (' + ex + ')" value="' + cptEch(c ? c.nom : '') + '" maxlength="40">'
+    + '<div class="deux"><input id="cptChiffres" inputmode="numeric" maxlength="4" placeholder="Dernier chiffre" value="' + cptEch(c ? String(c.chiffres || '').slice(-1) : '') + '">'
+    + (c ? '<span></span>' : '<input id="cptBanque" placeholder="Banque" maxlength="40">') + '</div>'
+    + '<input id="cptQui" placeholder="Titulaires (ex. Frédéric, Florence)" value="' + cptEch(c ? c.titulaires : (MOI || '')) + '" maxlength="80">'
+    + (c && c.type !== 'banque' ? '<button class="leger" id="cptPhoto">📷 Photo de la carte (le numéro est brouillé)</button>' : '')
+    + '<div class="deux"><button class="leger" id="cptAnnuler">Annuler</button><button id="cptOk">' + (c ? 'Enregistrer' : 'Ajouter') + '</button></div>'
+    + '<div class="info" id="cptMsg"></div>';
+  $('cptForm').classList.add('ouvert'); $('comptes').scrollTop = 0;
+  if (!c) setTimeout(() => $('cptNom').focus(), 50);
+  $('cptAnnuler').onclick = () => $('cptForm').classList.remove('ouvert');
+  if ($('cptPhoto')) $('cptPhoto').onclick = () => { CPT.cible = c; $('cptImage').value = ''; $('cptImage').click(); };
+  $('cptOk').onclick = async () => {
+    const nom = $('cptNom').value.trim(), ch = $('cptChiffres').value.replace(/\D/g, ''), qui = $('cptQui').value.trim();
+    if (!nom) { $('cptMsg').textContent = 'Donne un nom au compte.'; return; }
+    $('cptOk').disabled = true; $('cptMsg').textContent = 'Enregistrement…';
+    try {
+      const r = c ? await appel('modifierCompte', CLE, c.id, nom, ch, qui) : await appel('ajouterCompte', CLE, type, nom, ch, $('cptBanque').value.trim(), qui);
+      CPT.liste = r.comptes; CPT.aClasser = r.aClasser; $('cptForm').classList.remove('ouvert'); cptMontrer();
+      if (navigator.vibrate) navigator.vibrate(30);
+    } catch (e) { $('cptMsg').textContent = '⚠️ ' + (e && e.message || e); $('cptOk').disabled = false; }
+  };
+}
+const cptBase64 = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(f); });
+$('cptFichiers').onchange = async () => {
+  const c = CPT.cible, fs = Array.from($('cptFichiers').files || []);
+  if (!c || !fs.length) return;
+  let faits = 0, erreurs = 0;
+  for (let i = 0; i < fs.length; i++) {
+    CPT.envois[c.id] = '⬆️ Envoi ' + (i + 1) + ' sur ' + fs.length + ' : ' + fs[i].name; cptMontrer();
+    try {
+      if (fs[i].size > 20 * 1024 * 1024) throw new Error('trop gros');
+      await appel('deposerReleve', CLE, c.id, fs[i].name, await cptBase64(fs[i])); faits++;
+    } catch (e) { erreurs++; console.error(e); }
+  }
+  CPT.envois[c.id] = '✅ ' + faits + ' relevé' + (faits > 1 ? 's' : '') + ' déposé' + (faits > 1 ? 's' : '') + (erreurs ? ' · ⚠️ ' + erreurs + ' refusé(s) (pas un PDF ?)' : '') + '. Je les lis dans quelques minutes.';
+  c.aLire = (c.aLire || 0) + faits; cptMontrer();
+  if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+};
+// Photo de la carte : recadrée au format carte (1,586), 240 px, et la bande du numéro, du nom et de l'échéance pixelisée.
+$('cptImage').onchange = async () => {
+  const f = ($('cptImage').files || [])[0], c = CPT.cible;
+  if (!f || !c) return;
+  $('cptMsg').textContent = 'Préparation de l\'image…';
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = URL.createObjectURL(f); });
+    const W = 240, H = Math.round(W / 1.586), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const x = cv.getContext('2d'), r = img.width / img.height;
+    let sw = img.width, sh = img.height; if (r > 1.586) sw = sh * 1.586; else sh = sw / 1.586;
+    x.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
+    const y0 = Math.round(H * .42), bh = H - y0, petit = document.createElement('canvas'); petit.width = 16; petit.height = Math.max(4, Math.round(bh / 15));
+    petit.getContext('2d').drawImage(cv, 0, y0, W, bh, 0, 0, petit.width, petit.height);
+    x.imageSmoothingEnabled = false; x.drawImage(petit, 0, 0, petit.width, petit.height, 0, y0, W, bh);
+    const b64 = cv.toDataURL('image/jpeg', .8).split(',')[1];
+    $('cptMsg').textContent = 'Envoi…';
+    const rep = await appel('imageCompte', CLE, c.id, b64);
+    CPT.liste = rep.comptes; $('cptForm').classList.remove('ouvert'); cptMontrer();
+  } catch (e) { $('cptMsg').textContent = '⚠️ ' + (e && e.message || e); }
+};
+$('cptAjBanque').onclick = () => cptFormulaire('banque');
+$('cptAjCarte').onclick = () => cptFormulaire('carte');
+$('cptFermer').onclick = () => document.documentElement.classList.remove('comptes');
+$('ouvrirComptes').onclick = ouvrirComptes;
+if (/^fr[ée]d[ée]ric$/i.test(QUI || '')) $('ouvrirComptes').style.display = 'flex';
 $('impPreparer').onclick = async () => {
   const mois = $('impMois').value, etat = t => $('impEtat').textContent = t;
   $('impPages').innerHTML = ''; $('impImprimer').disabled = true;
@@ -1417,7 +1790,7 @@ async function preparer(f) {
   const cv = document.createElement('canvas');
   cv.width = Math.round(w * echelle); cv.height = Math.round(h * echelle);
   cv.getContext('2d').drawImage(img, x, y, w, h, 0, 0, cv.width, cv.height);
-  return cv.toDataURL('image/jpeg', 0.9);
+  return cv.toDataURL('image/jpeg', 0.86);   // 0,86 : environ 25 % plus léger à envoyer, lecture aussi bonne (2026-12-14)
 }
 
 // Recadrage automatique : trouve la zone claire (le papier) sur le fond plus foncé (comptoir).
@@ -1604,6 +1977,6 @@ function zoneDuRecu(img) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
-<script src="camera.js?v=36"></script>
+<script src="camera.js?v=37"></script>
 </body>
 </html>
